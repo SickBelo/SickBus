@@ -8,3 +8,5 @@ L'app parte vuota: ognuno carica i PDF che gli servono, e gli orari restano sul 
 
 - `site/` è la pagina, senza niente da installare.
 - La pagina si pubblica solo a mano, dal pulsante "Run workflow" (`.github/workflows/pubblica.yml`).
+
+Progetto di SickBelo
