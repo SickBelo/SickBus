@@ -34,7 +34,8 @@ input[type=search]{font:inherit;width:100%;border-radius:10px;border:2px solid v
 #results h3{font-size:.85rem;color:var(--mut);margin:14px 0 2px}.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}.chips button{margin:0;padding:16px 4px;font-weight:700;overflow-wrap:anywhere}
 .hit{text-align:left}.hit small{display:block;color:var(--mut)}
 #dirs{display:grid;gap:6px}#dirs button{margin:0;text-align:left;padding:12px}#dirs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
-#stop{padding:14px}
+#stoppick{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0;padding:14px;text-align:left}#stoppick b{overflow-wrap:anywhere}#stoppick span{color:var(--acc);font-size:.9rem;flex:none}
+#stoplist{position:relative;max-height:min(320px,50vh);overflow-y:auto;margin-top:6px;border:1px solid var(--line);border-radius:10px}#stoplist button{margin:0;padding:12px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}#stoplist button[aria-pressed=true]{background:var(--acc);color:var(--card);font-weight:600}#stoplist p{padding:12px;margin:0}
 #next .next:first-child{border:2px solid var(--acc);border-radius:12px;padding:12px}#next .next:first-child b{font-size:2.6rem}
 details.flat{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0 0;margin-top:14px}
 #intro{font-size:.9rem}dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(360px,calc(100% - 32px))}dialog::backdrop{background:#0008}dialog h2{margin:0 0 8px}dialog div{display:flex;gap:10px;margin-top:10px}dialog button{padding:14px}a{color:var(--acc)}#pdf{position:absolute;width:1px;height:1px;opacity:0}.big{background:var(--acc);color:var(--card);font-weight:600;font-size:1.05rem;text-align:center;border-radius:12px;padding:16px;margin:12px 0;cursor:pointer}#pdf:focus-visible+#msg{outline:2px solid var(--acc)}.mine{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.mine span{flex:1}.mine small{display:block;color:var(--mut)}.mine button{width:48px;flex:none;margin:0}#lines h3{font-size:.85rem;color:var(--mut);margin:14px 0 2px}#empty h2{margin-top:4px}
@@ -52,7 +53,9 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 <p id="error" role="status"></p>
 <div id="body">
 <label for="set">Dove vai?</label><div id="dirs"></div><select id="set"></select>
-<label for="stop">Da dove sali?</label><select id="stop"></select>
+<label for="stoppick" id="stoplab">Da dove sali?</label><button id="stoppick" aria-expanded="false" aria-labelledby="stoplab stopname"><b id="stopname"></b><span>Cambia ▾</span></button>
+<div id="stopbox" hidden><input id="sq" type="search" placeholder="Cerca fermata" aria-label="Cerca fermata" autocomplete="off"><div id="stoplist"></div></div>
+<select id="stop" hidden></select>
 <label for="day" id="daysum">Quando parti?</label><select id="day"></select>
 <h2>Prossime corse</h2>
 <div id="next" aria-live="polite"></div>

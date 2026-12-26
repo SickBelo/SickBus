@@ -99,6 +99,33 @@ function drawResults(){
 }
 $('pick').onclick=()=>openPicker($('picker').hidden);
 $('q').oninput=drawResults;
+// Scelta della fermata: elenco nell'ordine del menu, che si restringe mentre si scrive
+const words=s=>norm(s).split(/[^a-z0-9]+/).filter(Boolean);
+function openStops(open){
+  $('stopbox').hidden=!open;$('stoppick').setAttribute('aria-expanded',open);if(!open)return;
+  $('sq').value='';drawStops();
+  const on=$('stoplist').querySelector('[aria-pressed=true]');if(on)$('stoplist').scrollTop=on.offsetTop-60;
+  // sul telefono la tastiera coprirebbe l'elenco: si apre solo toccando la ricerca
+  if(matchMedia('(hover:hover)').matches)$('sq').focus({preventScroll:true});
+}
+// la fermata cercata può esserci solo in altri giorni o nell'altra direzione
+function noStop(hit){
+  const has=l=>l.some(x=>x.stops.some(y=>hit(y.name))),line=$('line').value,dir=$('set').value;
+  return has(setsOf(line,dir))?'Nell’orario «'+$('day').value+'» nessuna corsa ferma qui. Prova a cambiare «Quando parti?».':has(setsOf(line))?'Questa fermata è in un’altra direzione. Prova a cambiare «Dove vai?».':'Nessuna fermata con questo nome su questa linea.';
+}
+function drawStops(){
+  const q=words($('sq').value),hit=n=>{const w=words(n).join(' ');return q.every(x=>w.includes(x))},found=[...$('stop').options].map(o=>o.value).filter(hit);
+  $('stoplist').replaceChildren(...(found.length?found.map(n=>{
+    const b=el('button',n);b.setAttribute('aria-pressed',n===$('stop').value);
+    b.onclick=()=>{$('stop').value=n;openStops(false);show();$('stoppick').focus({preventScroll:true})};return b}):[el('p',noStop(hit))]));
+  $('stoplist').scrollTop=0;
+}
+$('stoppick').onclick=()=>openStops($('stopbox').hidden);
+$('sq').oninput=drawStops;
+$('sq').onkeydown=e=>{
+  if(e.key==='Escape'){openStops(false);$('stoppick').focus()}
+  else if(e.key==='Enter'&&words($('sq').value).length)$('stoplist').querySelector('button')?.click();
+};
 // le direzioni sono pulsanti; se sono tante resta il menu a tendina
 function drawDirs(){
   const all=[...$('set').options].map(o=>o.value),few=all.length<=4;
@@ -120,7 +147,7 @@ function show(){
   const on=favs().some(a=>same(a,set.line,set.dir,st.name));
   $('star').textContent=on?'★ Togli dai preferiti':'☆ Aggiungi ai preferiti';
   drawFavs();drawRoute();drawDirs();
-  $('pickname').textContent=lineName(set.line);
+  $('pickname').textContent=lineName(set.line);$('stopname').textContent=st.name;
   $('daysum').textContent='Quando parti?'+(set.day===day?' (oggi)':day?' (non è oggi)':'');
   put(KEY+'-sel',JSON.stringify([set.dir,st.name,set.line]));
 }
@@ -149,7 +176,7 @@ for(const id of['next','all'])$(id).onclick=e=>{
   pick={key:pickKey(),trip:x.trip,t:x.t,s:x.s,end:x.end};drawRoute();$('route').scrollIntoView({behavior:'smooth',block:'start'});
 };
 $('close').onclick=()=>{pick=null;drawRoute()};
-function stops(want){fill($('stop'),current().stops.map(x=>x.name),want??$('stop').value);show()}
+function stops(want){openStops(false);fill($('stop'),current().stops.map(x=>x.name),want??$('stop').value);show()}
 function days(want){const l=setsOf($('line').value,$('set').value).map(x=>x.day);fill($('day'),l,l.includes(want)?want:shownDay(l,$('line').value))}
 // solo per ATB, che nel PDF scrive i due capolinea; cambia il nome mostrato, non quello salvato nei preferiti
 const dirName=(line,d)=>operator(line)==='ATB'?dirLabel(setsOf(line,d)):d;
