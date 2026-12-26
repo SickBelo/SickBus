@@ -361,19 +361,21 @@ function saiBlocks(pages,created){
   const tables=[];let line='';
   // il foglio è disegnato in verticale: si gira, e restano segnate come ruotate le scritte in piedi
   const all=pages.flatMap(p=>p.filter(i=>i.rot).length>p.length/2?p.map(i=>({...i,x:i.y,y:-i.x,rot:!i.rot})):p).filter(i=>!i.rot);
-  const l=all.map(i=>i.s.match(/^LINEA\s+"?(?:[A-Z]\s*\/\s*)?([A-Z]\s?\d{0,3})"?\s*(?:-|$)/)).find(Boolean);if(!l)return[];
-  line='SAI '+l[1].replace(/\s/g,'');
-  const heads=all.filter(i=>/^(periodicit|codice corsa)/i.test(i.s)).sort((a,b)=>a.x-b.x);
+  const l=all.map(i=>i.s.match(/^LINEA\s+"?(?:[A-Z]\s*\/\s*)?([A-Z]\s?\d{0,3})"?\s*(?:-|$)/)).find(Boolean);
+  // il servizio per le scuole non ha una sigla: si chiama con i due capolinea
+  const u=all.map(i=>i.s.match(/^servizio scolastico\s+(.+?)\s+-\s.*\s-\s+(.+)$/i)).find(Boolean);if(!l&&!u)return[];
+  line='SAI '+(l?l[1].replace(/\s/g,''):capital(u[1])+' - '+capital(u[2]));
+  const heads=all.filter(i=>/^(periodicit|codice corsa|fermate$)/i.test(i.s)).sort((a,b)=>a.x-b.x);
   for(const h of heads){
     const next=heads.find(o=>o.x>h.x+150),right=next?next.x:Infinity;
-    h.cols=all.filter(i=>Math.abs(i.y-h.y)<4&&i.x>h.x+h.w&&i.x<right&&/^\S{1,3} ?\S{0,3}$/.test(i.s)).map(i=>({c:i.x+i.w/2,x:i.x+i.w/2,code:i.s.match(SAI_DAYS),note:''}));
+    h.right=right;h.cols=all.filter(i=>Math.abs(i.y-h.y)<(SAI_DAYS.test(i.s)?7:4)&&i.x>h.x+h.w&&i.x<right&&/^\S{1,3} ?\S{0,3}$/.test(i.s)).map(i=>({c:i.x+i.w/2,x:i.x+i.w/2,code:i.s.match(SAI_DAYS),note:''}));
     h.cols.sort((a,b)=>a.c-b.c);
     // più a destra, dopo uno spazio vuoto, ci sono le rivendite e non altre corse
     const stop=h.cols.findIndex((c,i)=>i&&c.c-h.cols[i-1].c>80);if(stop>0)h.cols.splice(stop);
     // una sigla mai vista: meglio niente che giorni sbagliati
     if(!h.cols.length||h.cols.some(c=>!c.code))return[];
     h.left=Math.max(-Infinity,...heads.filter(o=>o.cols&&o.x<h.x-150).map(o=>o.cols[o.cols.length-1].c+15));
-    h.bottom=Math.max(-Infinity,...heads.filter(o=>o.y<h.y-10&&Math.abs(o.x-h.x)<150).map(o=>o.y+3),...all.filter(i=>/^PUOI ACQUISTARE/i.test(i.s)&&i.y<h.y&&!heads.some(o=>o.y<i.y&&o===h)).map(i=>i.y));
+    h.bottom=Math.max(-Infinity,...heads.filter(o=>o.y<h.y-10&&Math.abs(o.x-h.x)<150).map(o=>o.y+3),...all.filter(i=>/^PUOI ACQUISTARE/i.test(i.s)&&i.y<h.y&&i.x<h.cols[h.cols.length-1].c&&!heads.some(o=>o.y<i.y&&o===h)).map(i=>i.y));
   }
   const low=Math.min(...heads.map(h=>h.y)),legend=k=>{
     const q=all.find(i=>i.y<low&&i.s.replace(/\s*[:=].*/,'').trim()===k&&(/[:=]/.test(i.s)||all.some(o=>Math.abs(o.y-i.y)<2&&o.x>i.x&&o.x<i.x+25&&/^[:=]/.test(o.s))));if(!q)return'';
@@ -395,6 +397,8 @@ function saiBlocks(pages,created){
     }
     for(const t of pieces(band.filter(i=>i.x+i.w/2>cols[0].c-gap/2),/(?:[01]?\d|2[0-3])[:.][0-5]\d/g)){
       const c=nearest(cols,t.c,gap*.6),r=rows.reduce((b,q)=>!b||Math.abs(q.y-t.y)<Math.abs(b.y-t.y)?q:b,null);
+      // un orario che non sta in nessuna colonna: la tabella non è come la conosco
+      if(t.c<h.right&&t.c<cols[cols.length-1].c+gap*1.5&&!(c&&r&&Math.abs(r.y-t.y)<4))return[];
       if(c&&r&&Math.abs(r.y-t.y)<4)r.cells.push({x:c.x,t:t.s,s:false,days:c.days,wd:'',note:c.note});
     }
     const list=rows.filter(r=>r.cells.length).map(r=>({cells:r.cells,name:r.name.replace(/\s+/g,' ').replace(/\s*,\s*/g,', ').trim()}));if(!list.length)continue;
