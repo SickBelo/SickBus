@@ -294,18 +294,55 @@ function tebBlocks(pages,created){
   const from=(v?'in vigore dal '+v[1]+' '+v[2].toLowerCase()+' '+v[3]:'')+(/25 dicembre( 20\d\d)? ?: ?servizio sospeso/i.test(text)?(v?', ':'')+'sospesa il 25 dicembre':'');
   return[...new Set(tables.map(t=>t.line))].map(line=>({line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse\n'+mergeSeasons(tablesToText(tables.filter(t=>t.line===line)))}));
 }
-/* ---- Addabus (tabella propria, per ora vista solo sulla R20): una pagina per direzione, il periodo scritto in alto ---- */
-const ADDA_DAYS={'scolastico sabato':'Sabato'+SCHOOL};
+/* ---- Addabus: un PDF per ogni periodo (feriale, sabato, scolastico o no), con il giorno scritto sopra la tabella ---- */
+// "Periodo non scolastico LUNEDÌ–VENERDÌ", "SABATO INVERNALE Scolastico"; un periodo mai visto dà undefined
+const addaDay=s=>{
+  const d=s.replace(/[`’'\s]/g,'').replace(/ì/gi,'i').replace(/[–—]/g,'-').toLowerCase().match(/^(?:periodo)?(non)?(scolastico)?(lunedi-venerdi|sabato)(?:invernale)?(non)?(scolastico)?$/);
+  return d&&!!d[2]!==!!d[5]?(d[3]==='sabato'?'Sabato':'Lunedì - Venerdì')+(d[1]||d[4]?CLOSED:SCHOOL):undefined};
+// mette insieme i PDF della stessa linea: i giorni già caricati restano, quelli del PDF nuovo si sostituiscono
+function mergeParts(old,text){
+  const cut=t=>t.split('\n\n').map((b,i)=>{const l=b.split('\n'),n=l.findIndex(x=>x.startsWith('# ')),h=l[n].slice(2).split(' | ');return{top:l.slice(0,n).join('\n'),b:l.slice(n).join('\n'),dir:h[0],day:h[1]}});
+  const a=cut(old),b=cut(text),dirs=[...new Set(a.map(x=>x.dir))];
+  // un altro tipo di PDF (per esempio quello della V10a di Bergamo Trasporti, con tutti i giorni) si sostituisce tutto
+  if(!/\| parti$/m.test(a[0].top))return text;
+  for(const x of b)if(!dirs.includes(x.dir))dirs.push(x.dir);
+  const all=[...a.filter(x=>!b.some(y=>y.day===x.day)),...b].sort((x,y)=>dirs.indexOf(x.dir)-dirs.indexOf(y.dir)||DAYS.indexOf(x.day)-DAYS.indexOf(y.day));
+  return b[0].top+'\n'+all.map(x=>x.b).join('\n\n');
+}
+// V10a: due tabelle nella pagina, "Linea V10a" e il giorno in testa a ognuna
+function addabusTables(pages,created){
+  const tables=[];let line='';
+  // qualche orario è scritto una cifra alla volta ("1" "6" "." "00"): si riattaccano i pezzi vicini
+  for(const p of pages.map(p=>{const out=[];for(const i of p){const q=out[out.length-1];if(q&&Math.abs(q.y-i.y)<.5&&/^[\d.]+$/.test(q.s+i.s)&&Math.abs(q.x+q.w-i.x)<1){q.s+=i.s;q.w=i.x+i.w-q.x}else out.push({...i})}return out})){
+    const heads=p.filter(i=>/^(luned|sabato|domenic|festiv|feriale)/i.test(i.s)).sort((a,b)=>b.y-a.y);
+    for(const[n,h]of heads.entries()){
+      const day=addaDay(h.s),l=p.filter(i=>i.y>h.y&&/^linea\s+\S+$/i.test(i.s)).sort((a,b)=>a.y-b.y)[0],title=l&&p.find(i=>Math.abs(i.y-l.y)<4&&/\s-\s/.test(i.s));if(!day||!title)return[];
+      line=l.s.replace(/^linea\s+/i,'');
+      const band=p.filter(i=>i.y<h.y-3&&i.y>(heads[n+1]?heads[n+1].y+3:-Infinity)),times=pieces(band,/(?:[01]?\d|2[0-3])[:.][0-5]\d/g),cols=[],rows=[];
+      for(const t of times)if(!nearest(cols,t.c,6))cols.push({c:t.c});
+      const left=Math.min(...cols.map(c=>c.c))-12;
+      for(const t of[...times].sort((a,b)=>b.y-a.y)){let r=rows.find(r=>Math.abs(r.y-t.y)<4);if(!r)rows.push(r={y:t.y,cells:[]});r.cells.push({x:nearest(cols,t.c,6).c,t:t.s,s:false,days:[day],wd:'',note:''})}
+      for(const r of rows)r.name=band.filter(i=>Math.abs(i.y-r.y)<4&&i.x+i.w/2<left&&/[a-z]/i.test(i.s)).sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ').replace(/\s+/g,' ');
+      if(rows.some(r=>!r.name)||band.some(i=>i.x>left&&/\d/.test(i.s)&&!TIME.test(i.s)))return[];
+      tables.push({section:title.s,title:title.s,rows});
+    }
+  }
+  if(!tables.length)return[];
+  const v=pages.flat().map(i=>i.s).join(' ').match(/valido\s+dal\s+(\d\d)\s*\/\s*(\d\d)\s*\/\s*(\d{4})/i),from=v?'valido dal '+ +v[1]+' '+MONTHS[v[2]-1]+' '+v[3]:'',m=(created||'').match(/(\d{4})(\d\d)(\d\d)/),pdf=m?m.slice(1).join('-'):'';
+  return[{line,from,pdf,part:true,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse | parti\n'+tablesToText(tables)}];
+}
 function addabusBlocks(pages,created){
   const tables=[];let line='',from='';
   for(const p of pages){
     const head=p.find(i=>/^periodo\s/i.test(i.s));if(!head)continue;
-    const day=ADDA_DAYS[head.s.replace(/^periodo\s+/i,'').replace(/\s+/g,' ').toLowerCase()];
+    const day=addaDay(head.s);
     const code=p.find(i=>i.y>head.y&&/^[A-Z]{1,2}\d{1,3}[a-z]?$/.test(i.s)),title=code&&p.find(i=>Math.abs(i.y-code.y)<2&&/\s-\s/.test(i.s));
     // un periodo mai visto: meglio niente che orari nel giorno sbagliato
     if(!day||!title)return[];
     line=code.s;
     const v=p.map(i=>i.s.match(/^dal (\d\d)-(\d\d)-(\d{4})/i)).find(Boolean),a=p.map(i=>i.s.match(/^al (\d\d)-(\d\d)-(\d{4})/i)).find(Boolean),word=m=>+m[1]+' '+MONTHS[m[2]-1]+' '+m[3];
+    // l'orario di agosto vale solo in quel mese: non è quello di tutte le vacanze
+    if(v&&v[2]==='08')return[];
     if(v&&a)from='valido dal '+word(v)+' al '+word(a);
     const times=p.filter(i=>i.y<head.y&&TIME.test(i.s)),left=Math.min(...times.map(i=>i.x)),cols=[],rows=[];
     for(const t of times)if(!cols.some(c=>Math.abs(c-t.x)<4))cols.push(t.x);
@@ -316,7 +353,7 @@ function addabusBlocks(pages,created){
   }
   if(!tables.length)return[];
   const m=(created||'').match(/(\d{4})(\d\d)(\d\d)/),pdf=m?m.slice(1).join('-'):'';
-  return[{line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse\n'+tablesToText(tables)}];
+  return[{line,from,pdf,part:true,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse | parti\n'+tablesToText(tables)}];
 }
 /* ---- SAI Treviglio: una pagina ruotata con più tabelle, sopra ogni colonna i giorni (S6, NS5, F6, SSab...) ---- */
 const SAI_DAYS=/^(NS|S|F) ?([56]|SAB)$/i;
@@ -389,6 +426,7 @@ function pagesToBlocks(pages,fileName,created){
   if(pages.some(p=>p.some(i=>/^fermate teb$/i.test(i.s))))return tebBlocks(pages,created);
   if(pages.some(p=>p.some(i=>/^addabus/i.test(i.s)))&&pages.some(p=>p.some(i=>/^periodo\s/i.test(i.s))))return addabusBlocks(pages,created);
   if(pages.some(p=>p.some(i=>/^periodicit/i.test(i.s))&&p.some(i=>/^(premunirsi|puoi acquistare)/i.test(i.s))))return saiBlocks(pages,created);
+  if(pages.some(p=>p.some(i=>/^linea\s+V10a$/i.test(i.s))&&p.some(i=>/^(luned|sabato).*scolastico$/i.test(i.s))))return addabusTables(pages,created);
   const other=provinceBlocks(pages,fileName,created);if(other)return other;
   const lines=[];let section='';
   for(let p of pages){

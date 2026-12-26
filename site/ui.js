@@ -157,7 +157,7 @@ const own=()=>blocks(get(KEY+'-own')||'');
 const load=()=>{data=parse(get(KEY+'-own')||'')};
 const allLines=()=>uniq(data.map(x=>x.line));
 const GROUPS=['ATB','TEB','Arriva','Locatelli','SAI','Addabus'];
-const operator=l=>/^Arriva /.test(l)?'Arriva':/^Locatelli /.test(l)?'Locatelli':/^T\d/.test(l)?'TEB':/^SAI /.test(l)?'SAI':/^(R\d|V10a)/i.test(l)?'Addabus':'ATB';
+const operator=l=>/^Arriva /.test(l)?'Arriva':/^Locatelli /.test(l)?'Locatelli':/^T\d/.test(l)?'TEB':/^SAI /.test(l)?'SAI':/^(R\d|V10a|D18\d)/i.test(l)?'Addabus':'ATB';
 const byName=(a,b)=>(b==='e-BRT')-(a==='e-BRT')||a.localeCompare(b,'it',{numeric:true});
 function fillLines(want){
   const lines=allLines();
@@ -201,7 +201,7 @@ $('line').onchange=()=>choose($('line').value);
 $('set').onchange=()=>{days($('day').value);stops()};$('day').onchange=()=>stops();$('stop').onchange=show;
 const report=(b,ok)=>{const s=uniq(parse(b.text).map(x=>x.dir));return'✓ '+lineName(b.line)+(b.from?', '+b.from:'')+': '+(s.length>4?s.length+' direzioni':s.join(' · '))+(ok?'':'. Attenzione: questo browser non permette di salvare.')};
 function setOwn(map){const text=joinBlocks(map);$('src').value=text;return put(KEY+'-own',text)}
-function addLine(b){const m=own();m.set(b.line,b.text);const ok=setOwn(m);redraw(b.line);return ok}
+function addLine(b){const m=own();m.set(b.line,b.part&&m.has(b.line)?mergeParts(m.get(b.line),b.text):b.text);const ok=setOwn(m);redraw(b.line);return ok}
 $('save').onclick=()=>{
   const ok=setOwn(blocks($('src').value));redraw();
   $('msg').textContent=ok?'Salvato su questo dispositivo.':'Questo browser non permette di salvare.';
