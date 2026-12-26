@@ -146,14 +146,19 @@ function drawDirs(){
 }
 function show(){
   const set=current(),st=set.stops.find(x=>x.name===$('stop').value),now=nowFor(st.times),day=todayDay(setsOf(set.line,set.dir).map(x=>x.day),set.line),off=!day,main=set.dir.replace(/^Verso /,'').replace(/ \((andata|ritorno)\)$/,'');
+  // T = la corsa finisce proprio a questa fermata
+  const here=x=>{const t=set.cols&&set.trips.get(x.trip);return(t?t[t.length-1].name:x.end?endOf(set,x.end).name:main)===st.name};
+  const mark=x=>{const k=endOf(set,x.end),h=here(x);return(x.s?'S':'')+(h?'T':'')+(x.end&&(!h||k.only||k.note)?x.end:'')};
   const up=st.times.filter(x=>x.t>=now&&(set.day!==day||runsToday(set,x))).slice(0,3);
   $('info').textContent=lineName(set.line)+(set.info?' · '+set.info:'');
   $('next').replaceChildren(...(off&&!noNotice()?[el('p',(operator(set.line)==='Addabus'?'Attenzione: il PDF caricato non ha corse per oggi.':'Attenzione: oggi non è previsto servizio.')+' Queste sono le corse dell’orario «'+set.day+'».')]:[]),...(up.length?up.map(x=>{
     const r=el('button','','next'),w=el('span','','where'),d=x.t-now,k=endOf(set,x.end),e=x.end?k.name:main;
-    w.append(el('span',d===0?'adesso':d<60?'tra '+d+' min':'tra '+Math.floor(d/60)+' h '+d%60+' min'),el('small',(e===st.name?'termina qui':e?'fino a '+e:'')+(x.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')));
+    w.append(el('span',d===0?'adesso':d<60?'tra '+d+' min':'tra '+Math.floor(d/60)+' h '+d%60+' min'),el('small',(here(x)?'termina qui':e?'fino a '+e:'')+(x.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')));
     r.dataset.trip=st.times.indexOf(x);r.append(el('b',fmt(x.t)),w);return r}):[el('p','Nessun’altra corsa più tardi in questo orario.')]));
-  $('all').replaceChildren(...st.times.map(x=>{const s=el('button',fmt(x.t),x.t<now?'past':'');s.dataset.trip=st.times.indexOf(x);if(x.s||x.end)s.append(el('sup',(x.s?'S':'')+x.end));return s}));
-  $('legend').replaceChildren(...(st.times.some(x=>x.s)?[el('p','S = solo nei giorni di scuola')]:[]),...uniq(st.times.map(x=>x.end)).filter(Boolean).sort().map(c=>{const k=endOf(set,c);return el('p',c+' = '+[k.name===st.name?'termina qui':k.name===main?'':'termina a '+k.name,k.only,k.note].filter(Boolean).join('; '))}));
+  $('all').replaceChildren(...st.times.map(x=>{const s=el('button',fmt(x.t),x.t<now?'past':'');s.dataset.trip=st.times.indexOf(x);if(mark(x))s.append(el('sup',mark(x)));return s}));
+  const codes=uniq(st.times.filter(x=>x.end&&mark(x).endsWith(x.end)).map(x=>x.end)).sort(),plain=codes.length&&st.times.some(x=>!x.end&&!here(x));
+  $('legend').replaceChildren(...(st.times.some(x=>x.s)?[el('p','S = solo nei giorni di scuola')]:[]),...(st.times.some(here)?[el('p','T = termina qui')]:[]),
+    ...codes.map(c=>{const k=endOf(set,c);return el('p',c+' = '+[k.name!==main&&st.times.some(x=>x.end===c&&!here(x))?'termina a '+k.name:'',k.only,k.note].filter(Boolean).join('; '))}),...(plain?[el('p','Senza lettera = termina a '+main)]:[]));
   const on=favs().some(a=>same(a,set.line,set.dir,st.name));
   $('star').textContent=on?'★ Togli dai preferiti':'☆ Aggiungi ai preferiti';
   drawFavs();drawRoute();drawDirs();
