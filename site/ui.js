@@ -104,7 +104,7 @@ function drawDirs(){
   const all=[...$('set').options].map(o=>o.value),few=all.length<=4;
   $('set').hidden=few;
   $('dirs').replaceChildren(...(few?all.map(d=>{
-    const b=el('button',d);b.setAttribute('aria-pressed',d===$('set').value);
+    const b=el('button',dirName($('line').value,d));b.setAttribute('aria-pressed',d===$('set').value);
     b.onclick=()=>{$('set').value=d;$('set').onchange()};return b}):[]));
 }
 function show(){
@@ -151,7 +151,9 @@ for(const id of['next','all'])$(id).onclick=e=>{
 $('close').onclick=()=>{pick=null;drawRoute()};
 function stops(want){fill($('stop'),current().stops.map(x=>x.name),want??$('stop').value);show()}
 function days(want){const l=setsOf($('line').value,$('set').value).map(x=>x.day);fill($('day'),l,l.includes(want)?want:shownDay(l,$('line').value))}
-function dirs(want){fill($('set'),uniq(setsOf($('line').value).map(x=>x.dir)),want)}
+// solo per ATB, che nel PDF scrive i due capolinea; cambia il nome mostrato, non quello salvato nei preferiti
+const dirName=(line,d)=>operator(line)==='ATB'?dirLabel(setsOf(line,d)):d;
+function dirs(want){const l=$('line').value;fill($('set'),uniq(setsOf(l).map(x=>x.dir)),want,d=>dirName(l,d))}
 // L'app parte vuota: le linee arrivano solo dai PDF caricati, e restano su questo dispositivo
 const own=()=>blocks(get(KEY+'-own')||'');
 const load=()=>{data=parse(get(KEY+'-own')||'')};

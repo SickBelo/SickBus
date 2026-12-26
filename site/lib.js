@@ -44,6 +44,16 @@ function parse(text){
     })};
   });
 }
+// una direzione può avere due capolinea (il 51 va al Cimitero oppure a Gandhi): vanno scritti tutti e due
+function dirLabel(sets){
+  const dir=sets[0].dir,main=dir.replace(/^Verso /,''),bare=n=>n.replace(/ \(\d° passaggio\)$/,'');
+  if(main===dir||!sets[0].cols)return dir;
+  const trips=sets.flatMap(x=>[...x.trips.values()].map(t=>t.map(q=>bare(q.name)))),count=new Map,town=n=>n.split(' ')[0].toLowerCase();
+  for(const t of trips)if(t.length>1)count.set(t[t.length-1],(count.get(t[t.length-1])||0)+1);
+  // un ramo: corse che finiscono lì senza passare dal capolinea principale, e nessuna che ci passa e prosegue
+  const branch=[...count].filter(([end,n])=>n>=trips.length*.1&&end!==main&&town(end)!==town(main)&&trips.every(t=>{const i=t.indexOf(end);return i<0||i===t.length-1&&!t.includes(main)})).sort((a,b)=>b[1]-a[1])[0];
+  return branch?dir+' o '+branch[0]:dir;
+}
 // divide il testo nei blocchi delle linee, per sostituirne una senza toccare le altre
 const blocks=text=>new Map(text.split(/^(?=##(?!#))/m).filter(b=>b.trim()).map(b=>{const m=b.match(/^##\s*([^|\n]*)/);return[m?m[1].trim():'e-BRT',(m?'':'## e-BRT\n')+b.trim()]}));
 const joinBlocks=m=>[...m].sort((a,b)=>(b[0]==='e-BRT')-(a[0]==='e-BRT')||a[0].localeCompare(b[0],'it',{numeric:true})).map(x=>x[1]).join('\n\n');
