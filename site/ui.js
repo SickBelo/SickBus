@@ -138,7 +138,7 @@ $('daypick').onclick=()=>{const open=$('daylist').hidden;openStops(false);openDa
 $('daylist').onkeydown=e=>{if(e.key==='Escape'){openDays(false);$('daypick').focus()}};
 // le direzioni sono pulsanti; se sono tante resta il menu a tendina
 function drawDirs(){
-  const all=[...$('set').options].map(o=>o.value),few=all.length<=4;
+  const all=[...$('set').options].map(o=>o.value),few=all.length<=8;
   $('set').hidden=few;
   $('dirs').replaceChildren(...(few?all.map(d=>{
     const b=el('button',dirName($('line').value,d));b.setAttribute('aria-pressed',d===$('set').value);
@@ -209,7 +209,7 @@ function fillLines(want){
 }
 function choose(line,dir,day,stop){
   $('view').hidden=!line;$('empty').hidden=!!line;if(!line){openPicker(false);return}
-  dirs(dir);days(day);stops(stop||'');
+  handDay=day||'';dirs(dir);days(day);stops(stop||'');
 }
 // conferma prima di cancellare una linea
 function ask(line,yes){
@@ -231,7 +231,7 @@ function drawLines(){
 function redraw(want){
   const line=want||$('line').value,same=line===$('line').value;
   load();drawLines();fillLines(line);
-  same&&$('line').value===line?choose(line,$('set').value,$('day').value,$('stop').value):choose($('line').value);
+  same&&$('line').value===line?choose(line,$('set').value,handDay||undefined,$('stop').value):choose($('line').value);
   drawFavs();
 }
 $('star').onclick=()=>{
@@ -239,7 +239,9 @@ $('star').onclick=()=>{
   saveFavs(rest.length<a.length?rest:[...a,[d,s,l]]);show();
 };
 $('line').onchange=()=>choose($('line').value);
-$('set').onchange=()=>{days($('day').value);stops()};$('day').onchange=()=>stops();$('stop').onchange=show;
+// cambiando direzione resta il giorno scelto a mano; altrimenti si torna all'orario di oggi
+let handDay='';
+$('set').onchange=()=>{days(handDay||undefined);stops()};$('day').onchange=()=>{handDay=$('day').value;stops()};$('stop').onchange=show;
 const report=(b,ok)=>{const s=uniq(parse(b.text).map(x=>x.dir));return'✓ '+lineName(b.line)+(b.from?', '+b.from:'')+': '+(s.length>4?s.length+' direzioni':s.join(' · '))+(ok?'':'. Attenzione: questo browser non permette di salvare.')};
 function setOwn(map){const text=joinBlocks(map);$('src').value=text;return put(KEY+'-own',text)}
 function addLine(b){const m=own();m.set(b.line,b.part&&m.has(b.line)?mergeParts(m.get(b.line),b.text):b.text);const ok=setOwn(m);redraw(b.line);return ok}
