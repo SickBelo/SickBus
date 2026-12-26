@@ -191,7 +191,8 @@ $('close').onclick=()=>{pick=null;drawRoute()};
 function stops(want){openStops(false);openDays(false);fill($('stop'),current().stops.map(x=>x.name),want??$('stop').value);show()}
 function days(want){const l=setsOf($('line').value,$('set').value).map(x=>x.day);fill($('day'),l,l.includes(want)?want:shownDay(l,$('line').value))}
 // solo per ATB, che nel PDF scrive i due capolinea; cambia il nome mostrato, non quello salvato nei preferiti
-const dirName=(line,d)=>operator(line)==='ATB'?dirLabel(setsOf(line,d)):d;
+// nella B di Arriva metà delle corse per Zogno prosegue fino a Bergamo: si scrivono tutti e due
+const dirName=(line,d)=>operator(line)==='ATB'?dirLabel(setsOf(line,d)):line==='Arriva B'&&/^Verso ZOGNO\b/.test(d)&&setsOf(line,d).some(x=>[...x.trips.values()].some(t=>/^BERGAMO\b/.test(t[t.length-1].name)))?'Verso ZOGNO o BERGAMO':d;
 function dirs(want){const l=$('line').value;fill($('set'),uniq(setsOf(l).map(x=>x.dir)),want,d=>dirName(l,d))}
 // L'app parte vuota: le linee arrivano solo dai PDF caricati, e restano su questo dispositivo
 const own=()=>blocks(get(KEY+'-own')||'');
