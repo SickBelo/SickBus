@@ -253,7 +253,7 @@ $('pdf').onchange=async()=>{
   for(const f of files){
     const p=el('p','Leggo '+f.name+'…');$('msg').append(p);
     try{
-      const found=await readPdf(f);
+      const found=await readFile(f);
       if(!found.length){p.textContent='In '+f.name+' non ho trovato orari che so leggere: forse è una scansione o un tipo di tabella che non conosco.';continue}
       p.remove();
       for(const b of found){
@@ -264,6 +264,17 @@ $('pdf').onchange=async()=>{
   if(good){const go=el('button','Vedi gli orari','main');go.onclick=()=>tab('orari');$('msg').append(el('p','Confronta un paio di corse con il PDF.'),go)}
   $('pdf').value='';
 };
+// Un file TXT può essere un PDF salvato col nome sbagliato, oppure un testo nel formato dell'app (vedi lib.js)
+async function readFile(file){
+  const start=new TextDecoder('latin1').decode(await file.slice(0,1024).arrayBuffer());
+  if(start.includes('%PDF-')||!/\.txt$/i.test(file.name)&&file.type!=='text/plain')return readPdf(file);
+  const bytes=await file.arrayBuffer();let text;
+  try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{text=new TextDecoder('windows-1252').decode(bytes)}
+  text=text.replace(/\r\n?/g,'\n');const at=text.search(/^##(?!#)\s*[^\s|]/m);
+  const found=at<0?[]:[...blocks(text.slice(at))].filter(([,t])=>parse(t).length).map(([line,t])=>({line,text:t}));
+  if(!found.length)throw Error('è un testo senza gli orari nel formato dell’app. Carica il PDF dell’azienda.');
+  return found;
+}
 async function readPdf(file){
   pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
   const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise,pages=[];
