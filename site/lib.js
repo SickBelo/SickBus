@@ -294,6 +294,79 @@ function tebBlocks(pages,created){
   const from=(v?'in vigore dal '+v[1]+' '+v[2].toLowerCase()+' '+v[3]:'')+(/25 dicembre( 20\d\d)? ?: ?servizio sospeso/i.test(text)?(v?', ':'')+'sospesa il 25 dicembre':'');
   return[...new Set(tables.map(t=>t.line))].map(line=>({line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse\n'+mergeSeasons(tablesToText(tables.filter(t=>t.line===line)))}));
 }
+/* ---- Addabus (tabella propria, per ora vista solo sulla R20): una pagina per direzione, il periodo scritto in alto ---- */
+const ADDA_DAYS={'scolastico sabato':'Sabato'+SCHOOL};
+function addabusBlocks(pages,created){
+  const tables=[];let line='',from='';
+  for(const p of pages){
+    const head=p.find(i=>/^periodo\s/i.test(i.s));if(!head)continue;
+    const day=ADDA_DAYS[head.s.replace(/^periodo\s+/i,'').replace(/\s+/g,' ').toLowerCase()];
+    const code=p.find(i=>i.y>head.y&&/^[A-Z]{1,2}\d{1,3}[a-z]?$/.test(i.s)),title=code&&p.find(i=>Math.abs(i.y-code.y)<2&&/\s-\s/.test(i.s));
+    // un periodo mai visto: meglio niente che orari nel giorno sbagliato
+    if(!day||!title)return[];
+    line=code.s;
+    const v=p.map(i=>i.s.match(/^dal (\d\d)-(\d\d)-(\d{4})/i)).find(Boolean),a=p.map(i=>i.s.match(/^al (\d\d)-(\d\d)-(\d{4})/i)).find(Boolean),word=m=>+m[1]+' '+MONTHS[m[2]-1]+' '+m[3];
+    if(v&&a)from='valido dal '+word(v)+' al '+word(a);
+    const times=p.filter(i=>i.y<head.y&&TIME.test(i.s)),left=Math.min(...times.map(i=>i.x)),cols=[],rows=[];
+    for(const t of times)if(!cols.some(c=>Math.abs(c-t.x)<4))cols.push(t.x);
+    for(const t of[...times].sort((a,b)=>b.y-a.y))if(!rows.some(r=>Math.abs(r.y-t.y)<3))rows.push({y:t.y});
+    tables.push({section:title.s,title:title.s,rows:rows.map(r=>({
+      name:p.filter(i=>Math.abs(i.y-r.y)<3&&i.x<left-5&&/[a-z]{3}/i.test(i.s)&&!/^\{/.test(i.s)).sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ').replace(/\s+/g,' '),
+      cells:times.filter(t=>Math.abs(t.y-r.y)<3).map(t=>({x:cols.find(c=>Math.abs(c-t.x)<4),t:t.s,s:false,days:[day],wd:'',note:''}))})).filter(r=>r.name)});
+  }
+  if(!tables.length)return[];
+  const m=(created||'').match(/(\d{4})(\d\d)(\d\d)/),pdf=m?m.slice(1).join('-'):'';
+  return[{line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse\n'+tablesToText(tables)}];
+}
+/* ---- SAI Treviglio: una pagina ruotata con più tabelle, sopra ogni colonna i giorni (S6, NS5, F6, SSab...) ---- */
+const SAI_DAYS=/^(NS|S|F) ?([56]|SAB)$/i;
+function saiBlocks(pages,created){
+  const tables=[];let line='';
+  // il foglio è disegnato in verticale: si gira, e restano segnate come ruotate le scritte in piedi
+  const all=pages.flatMap(p=>p.filter(i=>i.rot).length>p.length/2?p.map(i=>({...i,x:i.y,y:-i.x,rot:!i.rot})):p).filter(i=>!i.rot);
+  const l=all.map(i=>i.s.match(/^LINEA\s+"?(?:[A-Z]\s*\/\s*)?([A-Z]\s?\d{0,3})"?\s*(?:-|$)/)).find(Boolean);if(!l)return[];
+  line='SAI '+l[1].replace(/\s/g,'');
+  const heads=all.filter(i=>/^(periodicit|codice corsa)/i.test(i.s)).sort((a,b)=>a.x-b.x);
+  for(const h of heads){
+    const next=heads.find(o=>o.x>h.x+150),right=next?next.x:Infinity;
+    h.cols=all.filter(i=>Math.abs(i.y-h.y)<4&&i.x>h.x+h.w&&i.x<right&&/^\S{1,3} ?\S{0,3}$/.test(i.s)).map(i=>({c:i.x+i.w/2,x:i.x+i.w/2,code:i.s.match(SAI_DAYS),note:''}));
+    h.cols.sort((a,b)=>a.c-b.c);
+    // più a destra, dopo uno spazio vuoto, ci sono le rivendite e non altre corse
+    const stop=h.cols.findIndex((c,i)=>i&&c.c-h.cols[i-1].c>80);if(stop>0)h.cols.splice(stop);
+    // una sigla mai vista: meglio niente che giorni sbagliati
+    if(!h.cols.length||h.cols.some(c=>!c.code))return[];
+    h.left=Math.max(-Infinity,...heads.filter(o=>o.cols&&o.x<h.x-150).map(o=>o.cols[o.cols.length-1].c+15));
+    h.bottom=Math.max(-Infinity,...heads.filter(o=>o.y<h.y-10&&Math.abs(o.x-h.x)<150).map(o=>o.y+3),...all.filter(i=>/^PUOI ACQUISTARE/i.test(i.s)&&i.y<h.y&&!heads.some(o=>o.y<i.y&&o===h)).map(i=>i.y));
+  }
+  const low=Math.min(...heads.map(h=>h.y)),legend=k=>{
+    const q=all.find(i=>i.y<low&&i.s.replace(/\s*[:=].*/,'').trim()===k&&(/[:=]/.test(i.s)||all.some(o=>Math.abs(o.y-i.y)<2&&o.x>i.x&&o.x<i.x+25&&/^[:=]/.test(o.s))));if(!q)return'';
+    const own=q.s.replace(/^[^:=]*[:=]?\s*/,''),n=own||all.filter(o=>Math.abs(o.y-q.y)<2&&o.x>q.x&&o.x<q.x+25).sort((a,b)=>a.x-b.x).map(o=>o.s).join(' ');
+    return n.replace(/^[\s:=]+/,'').replace(/[{}|@#]/g,'').replace(/\s+/g,' ').trim()};
+  for(const h of heads){
+    const cols=h.cols,gap=cols.length>1?Math.min(...cols.slice(1).map((c,i)=>c.c-cols[i].c)):40,notes=new Map(cols.map(c=>[c,[]]));
+    const over=all.filter(i=>i.y>h.y+4&&i.y<h.y+16&&i.x>h.x+h.w),labels=all.some(i=>/^note di corsa/i.test(i.s)&&i.y>h.y&&i.y<h.y+16&&Math.abs(i.x-h.x)<60);
+    for(const i of over){const c=nearest(cols,i.x+i.w/2,gap*.6);if(c)notes.get(c).push(...i.s.split(/\s*-\s*/).filter(Boolean))}
+    for(const c of cols){
+      const s=c.code[1].toUpperCase(),d=c.code[2].toUpperCase(),n=notes.get(c);
+      c.days=daysOf(s==='S'?'SCO':s==='NS'?'VSCO':'FER',d==='5'?'12345':d==='6'?'123456':'6');
+      // le corse senza AGO non si fanno in agosto
+      c.note=[...n.filter(k=>k!=='AGO').map(legend),labels&&s!=='S'&&!n.includes('AGO')?'SOSPESA dal 1 Agosto al 31 Agosto':''].filter(Boolean).join('; ');
+    }
+    const band=all.filter(i=>i.y<h.y-2&&i.y>h.bottom&&i.x>h.left),rows=[];
+    for(const n of band.filter(i=>i.x+i.w/2<cols[0].c-gap/2&&/[a-zà-ù]{2}/i.test(i.s)).sort((a,b)=>b.y-a.y||a.x-b.x)){
+      const q=rows.find(q=>Math.abs(q.y-n.y)<1.5);if(q)q.name+=' '+n.s;else rows.push({y:n.y,name:n.s,cells:[]});
+    }
+    for(const t of pieces(band.filter(i=>i.x+i.w/2>cols[0].c-gap/2),/(?:[01]?\d|2[0-3])[:.][0-5]\d/g)){
+      const c=nearest(cols,t.c,gap*.6),r=rows.reduce((b,q)=>!b||Math.abs(q.y-t.y)<Math.abs(b.y-t.y)?q:b,null);
+      if(c&&r&&Math.abs(r.y-t.y)<4)r.cells.push({x:c.x,t:t.s,s:false,days:c.days,wd:'',note:c.note});
+    }
+    const list=rows.filter(r=>r.cells.length).map(r=>({cells:r.cells,name:r.name.replace(/\s+/g,' ').replace(/\s*,\s*/g,', ').trim()}));if(!list.length)continue;
+    tables.push({line,section:'t'+tables.length,title:'da '+list[0].name,rows:list,at:-h.y+h.x*10});
+  }
+  tables.sort((a,b)=>a.at-b.at);
+  const v=all.map(i=>i.s.match(/in vigore dal (\d+) ([a-z]+) (20\d\d)/i)).find(Boolean),from=v?'in vigore dal '+v[1]+' '+v[2].toLowerCase()+' '+v[3]:'',m=(created||'').match(/(\d{4})(\d\d)(\d\d)/),pdf=m?m.slice(1).join('-'):'';
+  return tables.length?[{line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse\n'+mergeSeasons(tablesToText(tables))}]:[];
+}
 const MONTHS=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 function pdfInfo(pages,fileName,created){
   let line='',from='',best=0,m;
@@ -314,6 +387,8 @@ function pdfInfo(pages,fileName,created){
 function pagesToBlocks(pages,fileName,created){
   pages=pages.map(p=>p.map(i=>({...i,s:i.s.trim()})));
   if(pages.some(p=>p.some(i=>/^fermate teb$/i.test(i.s))))return tebBlocks(pages,created);
+  if(pages.some(p=>p.some(i=>/^addabus/i.test(i.s)))&&pages.some(p=>p.some(i=>/^periodo\s/i.test(i.s))))return addabusBlocks(pages,created);
+  if(pages.some(p=>p.some(i=>/^periodicit/i.test(i.s))&&p.some(i=>/^(premunirsi|puoi acquistare)/i.test(i.s))))return saiBlocks(pages,created);
   const other=provinceBlocks(pages,fileName,created);if(other)return other;
   const lines=[];let section='';
   for(let p of pages){

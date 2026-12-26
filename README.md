@@ -2,7 +2,7 @@
 
 ## [▶ Apri l'app](https://sickbelo.github.io/SickBus/)
 
-Legge i PDF degli orari degli autobus di Bergamo e provincia (ATB, Arriva, Locatelli) e del tram TEB e mostra le prossime corse. App non ufficiale.
+Legge i PDF degli orari degli autobus di Bergamo e provincia (ATB, Arriva, Locatelli, SAI, Addabus) e del tram TEB e mostra le prossime corse. App non ufficiale.
 
 L'app parte vuota: ognuno carica i PDF che gli servono, e gli orari restano sul suo dispositivo. In questo progetto non ci sono orari.
 

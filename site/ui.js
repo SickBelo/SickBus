@@ -7,7 +7,7 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text
 const setsOf=(line,dir)=>data.filter(x=>x.line===line&&(dir===undefined||x.dir===dir));
 const current=()=>setsOf($('line').value,$('set').value).find(x=>x.day===$('day').value);
 // linee di altre aziende: il nome comincia già con l'azienda
-const lineName=l=>/^(Arriva|Locatelli) |^[A-Z]?[a-z]{3}/.test(l)?l:'Linea '+l;
+const lineName=l=>/^(Arriva|Locatelli|SAI) |^[A-Z]?[a-z]{3}/.test(l)?l:'Linea '+l;
 // la giornata di servizio finisce alle 3 di notte
 const today=()=>{const d=new Date;if(d.getHours()<3)d.setDate(d.getDate()-1);return d};
 // vacanze scolastiche 2026/27 scritte negli orari di Arriva e Locatelli, oltre a Natale e all'estate
@@ -23,7 +23,7 @@ function todayDay(days,line){
   const closed=schoolClosed(line),skip=closed?/\(giorni di scuola\)|^luned.*venerd[^(]* scolastico$/i:/\(vacanze scolastiche\)/,find=re=>days.find(x=>re.test(x)&&!skip.test(x));
   if(d.getDay()===6)return find(/sabato/i)||find(/^feriale/i);
   // ATB nelle vacanze scolastiche: orario del sabato senza le corse per le scuole
-  return closed&&find(/feriale non scolastico/i)||find(/luned/i)||find(/^feriale/i)||(closed&&!/^(Arriva|Locatelli) /.test(line)?find(/sabato/i):undefined);
+  return closed&&find(/feriale non scolastico/i)||find(/luned/i)||find(/^feriale/i)||(closed&&operator(line)==='ATB'?find(/sabato/i):undefined);
 }
 // il 25 dicembre vale come un festivo qualsiasi e senza avviso: lo ha chiesto chi usa l'app
 const noNotice=()=>today().getMonth()===11&&today().getDate()===25;
@@ -67,7 +67,7 @@ function drawFavs(){
 }
 // Scelta della linea: pulsanti per numero, oppure ricerca per linea, paese o fermata
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-const short=l=>l.replace(/^(Arriva|Locatelli) /,'');
+const short=l=>l.replace(/^(Arriva|Locatelli|SAI) /,'');
 function openPicker(open){
   $('picker').hidden=!open;$('pick').setAttribute('aria-expanded',open);$('body').classList.toggle('away',open);
   if(open){$('q').value='';drawResults()}
@@ -111,7 +111,7 @@ function show(){
   const set=current(),st=set.stops.find(x=>x.name===$('stop').value),now=nowFor(st.times),day=todayDay(setsOf(set.line,set.dir).map(x=>x.day),set.line),off=!day,main=set.dir.replace(/^Verso /,'').replace(/ \((andata|ritorno)\)$/,'');
   const up=st.times.filter(x=>x.t>=now&&(set.day!==day||runsToday(set,x))).slice(0,3);
   $('info').textContent=lineName(set.line)+(set.info?' · '+set.info:'');
-  $('next').replaceChildren(...(off&&!noNotice()?[el('p','Attenzione: oggi non è previsto servizio. Queste sono le corse dell’orario «'+set.day+'».')]:[]),...(up.length?up.map(x=>{
+  $('next').replaceChildren(...(off&&!noNotice()?[el('p',(operator(set.line)==='Addabus'?'Attenzione: il PDF caricato non ha corse per oggi.':'Attenzione: oggi non è previsto servizio.')+' Queste sono le corse dell’orario «'+set.day+'».')]:[]),...(up.length?up.map(x=>{
     const r=el('button','','next'),w=el('span','','where'),d=x.t-now,k=endOf(set,x.end),e=x.end?k.name:main;
     w.append(el('span',d===0?'adesso':d<60?'tra '+d+' min':'tra '+Math.floor(d/60)+' h '+d%60+' min'),el('small',(e===st.name?'termina qui':e?'fino a '+e:'')+(x.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')));
     r.dataset.trip=st.times.indexOf(x);r.append(el('b',fmt(x.t)),w);return r}):[el('p','Nessun’altra corsa più tardi in questo orario.')]));
@@ -156,8 +156,8 @@ function dirs(want){fill($('set'),uniq(setsOf($('line').value).map(x=>x.dir)),wa
 const own=()=>blocks(get(KEY+'-own')||'');
 const load=()=>{data=parse(get(KEY+'-own')||'')};
 const allLines=()=>uniq(data.map(x=>x.line));
-const GROUPS=['ATB','TEB','Arriva','Locatelli','Altre linee'];
-const operator=l=>/^Arriva /.test(l)?'Arriva':/^Locatelli /.test(l)?'Locatelli':/^T\d/.test(l)?'TEB':/^V\d/.test(l)?'Altre linee':'ATB';
+const GROUPS=['ATB','TEB','Arriva','Locatelli','SAI','Addabus'];
+const operator=l=>/^Arriva /.test(l)?'Arriva':/^Locatelli /.test(l)?'Locatelli':/^T\d/.test(l)?'TEB':/^SAI /.test(l)?'SAI':/^(R\d|V10a)/i.test(l)?'Addabus':'ATB';
 const byName=(a,b)=>(b==='e-BRT')-(a==='e-BRT')||a.localeCompare(b,'it',{numeric:true});
 function fillLines(want){
   const lines=allLines();
