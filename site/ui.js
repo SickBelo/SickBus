@@ -179,7 +179,8 @@ function drawRoute(){
   const head=el('p','Corsa delle '+fmt(pick.t)+' da '+name+(pick.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')),list=el('div','','steps');
   list.append(...all.slice(i).map(row));if(i===all.length-1)list.append(el('p','Questa corsa termina qui.'));
   box.replaceChildren(head,list);
-  if(i>0){const d=el('details','','before');d.append(el('summary','Fermate precedenti ('+i+')'),...all.slice(0,i).map(row));box.append(d)}
+  // le fermate già passate stanno sopra, nell'ordine del viaggio
+  if(i>0){const d=el('details','','before');d.append(el('summary','Fermate precedenti ('+i+')'),...all.slice(0,i).map(row));list.before(d)}
 }
 for(const id of['next','all'])$(id).onclick=e=>{
   const b=e.target.closest('[data-trip]');if(!b)return;
