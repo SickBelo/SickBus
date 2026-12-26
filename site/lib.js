@@ -1,0 +1,332 @@
+// Lettura dei PDF e del testo degli orari: usato sia dalla pagina sia da update.mjs
+/* Formato del testo:
+   ## linea | validità | pdf AAAA-MM-GG
+   # direzione | giorno
+   @a fermata           corse con la lettera "a": terminano a quella fermata, non al capolinea della direzione
+   @b fermata [13] {nota}      in più: circolano solo in quei giorni (1 = lunedì) e hanno una nota
+   Nome fermata 06:00 06:30S 07:00a      S = solo nei giorni di scuola
+   Se la riga ## finisce con "| corse", gli orari sono in colonna: ogni colonna è una corsa, "·" è una colonna vuota
+   e "·3" tre colonne vuote di fila. Così si può seguire una corsa da una fermata all'altra */
+function parse(text){
+  const sets=[];let set,line='e-BRT',info='',cols=false;
+  for(const raw of text.split('\n')){
+    const row=raw.trim();if(!row)continue;
+    if(row.startsWith('##')){const p=row.slice(2).split('|').map(x=>x.trim());line=p[0]||'Altra linea';info=p[1]||'';cols=p[3]==='corse';set=null;continue}
+    if(row.startsWith('#')){
+      const[dir,day]=row.slice(1).split('|').map(x=>x.trim());
+      set={line,info,dir:dir||'Orario',day:day||'Tutti i giorni',ends:{},stops:new Map,cols,widths:new Set,trips:new Map};sets.push(set);continue;
+    }
+    if(!set)continue;
+    const end=row.match(/^@([a-z]+)\s+(.+)/);if(end){set.ends[end[1]]=end[2];continue}
+    const times=[...row.matchAll(/(?<!\d)([01]?\d|2[0-3])[:.]([0-5]\d)(S?)([a-z]*)(?!\d)|·(\d*)/g)];
+    if(!times.some(x=>x[1]))continue;
+    const name=row.slice(0,times[0].index).replace(/[\s:;,\-–]+$/,'').trim();if(!name)continue;
+    const list=set.stops.get(name)||new Map;
+    let n=0;
+    for(const x of times){
+      if(!x[1]){n+=+x[5]||1;continue}
+      const m=+x[1]*60+ +x[2],t=m<180?m+1440:m,trip=n++;
+      set.trips.set(trip,[...(set.trips.get(trip)||[]),{name,t}]);
+      list.set(t+x[3]+x[4]+(cols?'|'+trip:''),{t,s:!!x[3],end:x[4],trip});
+    }
+    set.widths.add(n);
+    set.stops.set(name,list);
+  }
+  return sets.filter(x=>x.stops.size).map(x=>{
+    // se le righe non hanno tutte lo stesso numero di colonne (testo cambiato a mano) non si sa più quale corsa è quale
+    const cols=x.cols&&x.widths.size===1;
+    if(cols)for(const l of x.trips.values())l.sort((a,b)=>a.t-b.t);
+    const same=(name,a,b)=>{const p=k=>{const l=x.trips.get(k),i=l.findIndex(q=>q.name===name);return l.slice(i).map(q=>q.name+q.t).join()};return p(a)===p(b)};
+    return{...x,cols,stops:[...x.stops].map(([name,l])=>{
+      const times=[];
+      for(const q of[...l.values()].sort((a,b)=>a.t-b.t))if(!times.some(o=>o.t===q.t&&o.s===q.s&&o.end===q.end&&(!cols||same(name,o.trip,q.trip))))times.push(q);
+      return{name,times};
+    })};
+  });
+}
+// divide il testo nei blocchi delle linee, per sostituirne una senza toccare le altre
+const blocks=text=>new Map(text.split(/^(?=##(?!#))/m).filter(b=>b.trim()).map(b=>{const m=b.match(/^##\s*([^|\n]*)/);return[m?m[1].trim():'e-BRT',(m?'':'## e-BRT\n')+b.trim()]}));
+const joinBlocks=m=>[...m].sort((a,b)=>(b[0]==='e-BRT')-(a[0]==='e-BRT')||a[0].localeCompare(b[0],'it',{numeric:true})).map(x=>x[1]).join('\n\n');
+
+const TIME=/^([01]?\d|2[0-3])[:.][0-5]\d$/,DAY=/luned|sabato|domenica|festiv|feriale/i;
+const mins=s=>{const[h,m]=s.split(/[:.]/).map(Number);return h<3?h*60+m+1440:h*60+m};
+// Legge una pagina ({s,x,y}) e la accoda a "lines", l'elenco di intestazioni e fermate di tutto il documento.
+// Le pagine sono ritagli di un unico foglio: una tabella può continuare nella pagina dopo, e le righe a cavallo del taglio
+// (anche quelle nascoste fuori dal ritaglio) compaiono in tutte e due. Si tengono una volta sola.
+function readPage(items,lines,section){
+  items=items.map(i=>({...i,s:i.s.trim()}));
+  const times=items.filter(i=>TIME.test(i.s));if(!times.length)return;
+  const left=Math.min(...times.map(i=>i.x)),marks=items.filter(i=>i.x>left-20&&!TIME.test(i.s)&&i.s.length===1),page=[];
+  for(const i of items){
+    if(DAY.test(i.s)&&i.x>left-20&&!times.some(t=>Math.abs(t.y-i.y)<1.5)){
+      const label={s:i.s.replace(/\s*-\s*/g,' - '),x:i.x},h=page.find(l=>l.labels&&Math.abs(l.y-i.y)<3);
+      if(h)h.labels.push(label);else page.push({y:i.y,section,labels:[label]});
+    }else if(i.x<left-20&&/[a-z]{3}/i.test(i.s)&&!/gruppo/i.test(i.s)){
+      // S, o il segno verticale tra due S, vuol dire "solo nei giorni di scuola"
+      const cells=times.filter(t=>Math.abs(t.y-i.y)<2.5).sort((a,b)=>a.x-b.x).map(t=>({x:t.x,t:t.s,s:marks.some(m=>Math.abs(m.y-t.y)<2.5&&m.x<t.x&&t.x-m.x<14)}));
+      // un nome può essere spezzato in più pezzi sulla stessa riga
+      const row=page.find(l=>l.parts&&Math.abs(l.y-i.y)<1.5);
+      if(row)row.parts.push(i);else if(cells.length)page.push({y:i.y,parts:[i],cells});
+    }
+  }
+  page.sort((a,b)=>b.y-a.y);
+  for(const l of page)if(l.labels)l.labels.sort((a,b)=>a.x-b.x);else l.name=l.parts.sort((a,b)=>a.x-b.x).map(p=>p.s).join(' ').replace(/\s+/g,' ');
+  const sig=l=>l.labels?l.labels.map(x=>x.s).join('|'):l.name+' '+l.cells.map(c=>c.t).join(' ');
+  let k=Math.min(lines.length,page.length);
+  while(k&&!page.slice(0,k).every((l,i)=>sig(l)===sig(lines[lines.length-k+i])))k--;
+  lines.push(...page.slice(k));
+}
+// in qualche PDF la stessa pagina è disegnata due volte, spostata di poco: se ne tiene una
+function oneLayer(items){
+  const t=items.filter(i=>TIME.test(i.s)),same=t.filter((a,n)=>t.slice(0,n).some(b=>Math.abs(a.x-b.x)<3&&Math.abs(a.y-b.y)<3&&a.s!==b.s));
+  if(same.length<5)return items;
+  let y=Infinity,cut=-1;items.forEach((i,n)=>{if(/^gruppo/i.test(i.s)){if(i.y>y&&cut<0)cut=n;y=i.y}});
+  return cut<0?items:cut>=items.length-cut?items.slice(0,cut):items.slice(cut);
+}
+function linesToTables(lines){
+  const tables=[];
+  for(const l of lines)if(l.labels)tables.push({section:l.section,labels:l.labels,rows:[]});else if(tables.length)tables[tables.length-1].rows.push(l);
+  return tables.filter(t=>t.rows.length);
+}
+const count=(m,k)=>m.set(k,(m.get(k)||0)+1);
+const most=m=>[...m].sort((a,b)=>b[1]-a[1])[0][0];
+const pad=t=>t.replace('.',':').padStart(5,'0');
+const letters=n=>(n>25?letters(Math.floor(n/26)-1):'')+String.fromCharCode(97+n%26);
+// tabelle di una linea -> testo, con una sezione per direzione e giorno
+function tablesToText(tables){
+  const groups=new Map;
+  tables.forEach(t=>{const k=t.section||'→'+t.rows[t.rows.length-1].name;groups.set(k,[...(groups.get(k)||[]),t])});
+  const used=new Set,out=[];
+  for(const[section,list]of groups){
+    // una fermata ripetuta è un secondo passaggio solo se la stessa corsa ci passa due volte
+    const twice=new Set;
+    for(const t of list)t.rows.forEach((r,i)=>t.rows.slice(0,i).forEach(q=>{if(q.name===r.name&&r.cells.some(c=>q.cells.some(d=>Math.abs(c.x-d.x)<4)))twice.add(r.name)}));
+    const days=new Map,ends=new Map;
+    for(const t of list){
+      const seen=new Map,cols=[];
+      for(const r of t.rows){
+        count(seen,r.name);r.id=r.name+(twice.has(r.name)&&seen.get(r.name)>1?' ('+seen.get(r.name)+'° passaggio)':'');
+        for(const c of r.cells){
+          let col=cols.find(q=>Math.abs(q.x-c.x)<4);if(!col)cols.push(col={x:c.x,n:list.indexOf(t)});
+          (col.all||(col.all=[])).push({m:mins(c.t),id:r.id});c.col=col;
+        }
+      }
+      for(const c of cols){
+        // il capolinea è la fermata con l'orario più tardi, tranne un refuso del PDF: un'ora esatta di troppo rispetto alle fermate vicine
+        const a=c.all.filter((x,n,l)=>{const p=l[n-1],q=l[n+1];return!(p&&q&&q.m>=p.m&&q.m-p.m<=10&&x.m-60>=p.m&&x.m-60<=q.m)}),last=Math.max(...a.map(x=>x.m));
+        c.end=a.findLast(x=>x.m===last).id;count(ends,c.end);
+      }
+      // tabelle ATB: il giorno è scritto sopra un gruppo di colonne
+      if(t.labels)t.labels.forEach((label,n)=>{
+        const from=n?label.x-6:-Infinity,to=n+1<t.labels.length?t.labels[n+1].x-6:Infinity;
+        for(const r of t.rows)for(const c of r.cells)if(c.x>=from&&c.x<to)c.days=[label.s];
+      });
+      for(const day of t.labels?t.labels.map(l=>l.s):DAYS){
+        const stops=days.get(day)||[];let at=-1;
+        for(const r of t.rows){
+          const cells=r.cells.filter(c=>c.days&&c.days.includes(day));if(!cells.length)continue;
+          let i=stops.findIndex(s=>s.id===r.id);if(i<0){i=at+1;stops.splice(i,0,{id:r.id,cells:[]})}
+          stops[i].cells.push(...cells);at=i;
+        }
+        if(stops.length)days.set(day,stops);
+      }
+    }
+    const dest=most(ends);let dir='Verso '+dest.replace(/ \(\d° passaggio\)$/,'');
+    if(used.has(dir))dir+=' ('+(list[0].title||section.replace('→',''))+')';for(let n=2,d=dir;used.has(dir);n++)dir=d+' '+n;used.add(dir);
+    const sorted=[...days].sort((a,b)=>DAYS.indexOf(a[0])-DAYS.indexOf(b[0]));
+    for(const[day,stops]of sorted){
+      const codes=new Map;
+      const code=c=>{
+        const wd=/^Lun/.test(day)&&c.wd||'',e=c.col.end===dest&&!wd&&!c.note?'':c.col.end+(wd?' ['+wd+']':'')+(c.note?' {'+c.note+'}':'');
+        if(!e)return'';if(!codes.has(e))codes.set(e,letters(codes.size));return codes.get(e)};
+      const trips=[...new Set(stops.flatMap(s=>s.cells.map(c=>c.col)))].sort((a,b)=>a.n-b.n||a.x-b.x);
+      const rows=stops.map(s=>{
+        const at=new Map(s.cells.map(c=>[c.col,pad(c.t)+(c.s?'S':'')+code(c)])),out=[];let gap=0;
+        const close=()=>{if(gap)out.push('·'+(gap>1?gap:''));gap=0};
+        for(const c of trips)if(at.has(c)){close();out.push(at.get(c))}else gap++;
+        close();return s.id+' '+out.join(' ');
+      });
+      out.push(['# '+dir+' | '+day,...[...codes].map(([e,c])=>'@'+c+' '+e),...rows].join('\n'));
+    }
+  }
+  return out.join('\n\n');
+}
+
+/* ---- Arriva (Bergamo Trasporti) e Locatelli: ogni colonna è una corsa, con i suoi giorni scritti in alto ---- */
+const SCHOOL=' (giorni di scuola)',CLOSED=' (vacanze scolastiche)';
+const DAYS=['Lunedì - Venerdì','Lunedì - Venerdì'+SCHOOL,'Lunedì - Venerdì'+CLOSED,'Sabato','Sabato'+SCHOOL,'Sabato'+CLOSED,'Domenica e Festivi'];
+// divide "08:00 08:30" in due pezzi, ognuno con il suo centro
+const pieces=(items,re)=>items.flatMap(i=>[...i.s.matchAll(re)].map(m=>({s:m[0],y:i.y,c:i.x+i.w*(m.index+m[0].length/2)/i.s.length})));
+const nearest=(cols,c,max)=>{let b=null;for(const q of cols)if(Math.abs(q.c-c)<max&&(!b||Math.abs(q.c-c)<Math.abs(b.c-c)))b=q;return b};
+function columnRows(items,cols,left,right,top,bottom){
+  cols.sort((a,b)=>a.c-b.c);
+  const gap=cols.length>1?Math.min(...cols.slice(1).map((c,i)=>c.c-cols[i].c)):40,first=cols[0].c,rows=[];
+  const band=items.filter(i=>i.y<top&&i.y>bottom&&i.x>=left-6&&i.x<right&&!i.rot),max=Math.max(8,gap*.6);
+  const times=pieces(band.filter(i=>i.x+i.w>first-max),/(?:[01]?\d|2[0-3])[:.][0-5]\d\*?/g);
+  const star=items.find(i=>/^\*?\s*ferma allo stallo/i.test(i.s)),mark=star?star.s.replace(/^\*\s*/,'').split(/\s+-\s+/)[0]:'';
+  for(const n of band.filter(i=>i.x<first-max&&i.x+i.w/2<first&&/[a-zà-ù]{2}/i.test(i.s)).sort((a,b)=>b.y-a.y||a.x-b.x)){
+    const row=rows.find(q=>Math.abs(q.y-n.y)<2);if(row)row.name+=' '+n.s;else rows.push({y:n.y,x:n.x,name:n.s});
+  }
+  // le righe rientrate sono coincidenze con altre linee (per esempio la tramvia TEB)
+  return rows.filter(q=>Math.abs(q.x-left)<6).map(q=>({name:q.name.replace(/\s*\[[^\]]*\]/g,'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').trim().replace(/\([^)]*$/,'$&)'),
+    cells:times.filter(t=>Math.abs(t.y-q.y)<3).flatMap(t=>{const c=nearest(cols,t.c,max);return c?[{x:c.x,t:t.s.replace('*',''),s:false,days:c.days,wd:c.wd,note:[c.note,t.s.endsWith('*')&&mark].filter(Boolean).join('; ')}]:[]})})).filter(q=>q.cells.length);
+}
+const weekdays=d=>{const w=[...d].filter(x=>x<'6').sort().join('');return w==='12345'?'':w};
+function daysOf(season,d){
+  if(season==='FEST'||d==='7')return[DAYS[6]];
+  const v=season==='SCO'?[1]:season==='VSCO'?[2]:season==='FER'?[1,2]:[0],out=[];
+  if(/[1-5]/.test(d))out.push(...v.map(i=>DAYS[i]));if(/6/.test(d))out.push(...v.map(i=>DAYS[3+i]));if(/7/.test(d))out.push(DAYS[6]);
+  return out;
+}
+function readArriva(items,line,tables){
+  const starts=items.filter(i=>/^stagional/i.test(i.s)),names=items.map(i=>i.s.toLowerCase());
+  if(!starts.length)return;
+  const lab=[...new Set(names.filter(s=>/^(andata|ritorno)\b/.test(s)).map(s=>s.slice(0,6)))],end=items.filter(i=>/^simbologia/i.test(i.s));
+  const title=items.filter(i=>i.y>starts[0].y&&/\S\s+-\s+\S/.test(i.s)&&!/orario|timetable|edizione|contact|numero|linea|andata|ritorno|direzione/i.test(i.s)).sort((a,b)=>b.h-a.h)[0];
+  for(const s of starts){
+    const right=Math.min(Infinity,...starts.filter(o=>Math.abs(o.y-s.y)<4&&o.x>s.x+20).map(o=>o.x-6));
+    const bottom=Math.max(-Infinity,...[...starts,...end].filter(o=>o.y<s.y-10&&(/^sim/i.test(o.s)||o.x<right&&o.x>s.x-20)).map(o=>o.y));
+    const inBlock=items.filter(i=>i.x>=s.x-6&&i.x<right&&i.y<=s.y+4&&i.y>bottom);
+    const cols=pieces(inBlock.filter(i=>Math.abs(i.y-s.y)<4),/\b(?:VSCO|SCO|FER|FEST)\b/g).map(p=>({c:p.c,x:p.c,season:p.s,d:''}));
+    const g=inBlock.find(i=>/^giorni di eff/i.test(i.s)),note=inBlock.find(i=>/^note/i.test(i.s));if(!cols.length||!g)continue;
+    for(const p of pieces(inBlock.filter(i=>Math.abs(i.y-g.y)<4),/\b[1-7]{1,7}\b/g)){const c=nearest(cols,p.c,14);if(c)c.d+=p.s}
+    if(note)for(const p of pieces(inBlock.filter(i=>Math.abs(i.y-note.y)<4&&i!==note),/\b[A-Z]\b/g)){
+      const c=nearest(cols,p.c,14),k=items.filter(i=>i.s===p.s&&i.y<bottom+2);
+      let text=c&&k.flatMap(q=>items.filter(i=>i.x>q.x+q.w&&i.x<q.x+45&&Math.abs(i.y-q.y)<9&&i.s.length>3&&!/^hh.mm$/i.test(i.s))).sort((a,b)=>b.y-a.y||a.x-b.x)[0];
+      if(text){let to=text.x+text.w,s=text.s;for(const i of items.filter(i=>i.x>text.x&&Math.abs(i.y-text.y)<2).sort((a,b)=>a.x-b.x)){if(i.x>to+12)break;s+=' '+i.s;to=i.x+i.w}s=s.replace(/\s+/g,' ').replace(/^suspended from dec\w+ (\d+)\w* to jan\w+ (\d+).*/i,'SOSPESA dal $1 Dicembre al $2 Gennaio');text=/\bda$/i.test(s)?null:{s}}
+      // le note sulle altre linee in coincidenza non riguardano questa corsa
+      if(text&&!/^\(line/i.test(text.s))c.note=[c.note,text.s.split(/\s+-\s+(?=[A-Z])|\s+\/\s*(?=(?:On|At|Runs|From)\b)/)[0].replace(/[{}|@#]/g,'').replace(/(\d)[:.](\d\d)/g,'$1.$2')].filter(Boolean).join('; ');
+    }
+    // senza giorni scritti (o con un codice sconosciuto) la corsa vale tutti i giorni della sua stagione
+    for(const c of cols){if(!c.d&&c.season!=='FEST')c.d='123456';c.days=daysOf(c.season,c.d);c.wd=c.season==='FEST'?'':weekdays(c.d)}
+    const rows=columnRows(items,cols,s.x,right,(note||g).y-2,bottom);
+    if(rows.length)tables.push({line,title:title?title.s.replace(/\s+/g,' '):'',lab:lab.length===1?lab[0]:'',rows});
+  }
+}
+const ranges=s=>(s.match(/\d\d\/\d\d(?:\/\d+)?(?:-\d\d\/\d\d)?/g)||[]).map(x=>x.replace(/(\d\d\/\d\d)\/\d+/,'$1').replace(/-(\d\d\/\d\d).*/,'-$1'));
+function readLocatelli(items,line,tables){
+  const f=items.find(i=>/^fermata$/i.test(i.s)),day=items.find(i=>/^(luned|sabato|festiv|domenic)/i.test(i.s)&&/\|/.test(i.s));if(!f||!day)return;
+  const cols=pieces(items.filter(i=>i.y<f.y-6&&i.y>f.y-15),/\b[1-7]{1,7}\b/g).map(p=>({c:p.c,x:p.c,d:p.s}));if(!cols.length)return;
+  const vac=items.map(i=>i.s.match(/vacanza scolastica:(.*)/i)).find(Boolean),closed=vac?ranges(vac[1]):[];
+  const valid=items.filter(i=>i.y>f.y-20&&i.y<day.y&&i.x>cols[0].c&&ranges(i.s).length&&!/dal|al\b/i.test(i.s)).flatMap(i=>ranges(i.s));
+  const season=!closed.length||!valid.length?'':valid.every(v=>closed.includes(v))?'VSCO':'SCO';
+  for(const c of cols){c.days=daysOf(season,c.d);c.wd=weekdays(c.d)}
+  const end=items.find(i=>/^display$/i.test(i.s)&&i.y<f.y),left=Math.min(...items.filter(i=>i.y<f.y-15&&i.x<f.x&&/^[A-Z]{3}/.test(i.s)&&(!end||i.y>end.y)).map(i=>i.x));
+  const rows=columnRows(items,cols,left,Infinity,f.y-14,end?end.y+2:-Infinity),title=items.find(i=>Math.abs(i.y-f.y)<26&&i.y>f.y&&/\s-\s/.test(i.s));
+  if(rows.length)tables.push({line,title:title?title.s:'',lab:'',rows});
+}
+// mette insieme le tabelle con le stesse fermate nello stesso ordine: sono la stessa direzione
+function setSections(tables){
+  const groups=[];
+  for(const t of tables){
+    const names=t.rows.map(r=>r.name);
+    let g=groups.find(g=>{
+      if(g.title!==t.title&&!names.every(n=>g.names.includes(n))||g.lab&&t.lab&&g.lab!==t.lab)return false;
+      const p=names.map(n=>g.names.indexOf(n)).filter(i=>i>=0);let up=0;p.slice(1).forEach((v,i)=>up+=Math.sign(v-p[i]));
+      return p.length>1?up>0:g.lab&&g.lab===t.lab;
+    });
+    if(!g)groups.push(g={title:t.title,lab:t.lab,names:[],id:'d'+groups.length});
+    g.lab=g.lab||t.lab;names.forEach(n=>g.names.includes(n)||g.names.push(n));t.section=g.id;
+  }
+}
+// giorni di scuola e vacanze uguali: basta una voce sola
+function mergeSeasons(text){
+  const list=text.split('\n\n').map(b=>{const n=b.indexOf('\n');return{h:b.slice(0,n),b:b.slice(n)}});
+  return list.flatMap(x=>{
+    if(x.h.endsWith(SCHOOL)){const o=list.find(y=>y.h===x.h.replace(SCHOOL,CLOSED));if(o&&o.b===x.b){o.skip=true;return[x.h.replace(SCHOOL,'')+x.b]}}
+    return x.skip?[]:[x.h+x.b];
+  }).join('\n\n');
+}
+function provinceBlocks(pages,fileName,created){
+  const all=pages.flat(),locatelli=all.some(i=>/autoservizilocatelli|^fermata$/i.test(i.s))&&all.some(i=>/^display$/i.test(i.s));
+  if(!locatelli&&!all.some(i=>/^stagional/i.test(i.s)))return null;
+  const arriva=all.some(i=>/arriva\.it/i.test(i.s)),tables=[];let line='';
+  const byName=(fileName.match(/linea[-_ ]*([a-z]{0,3}\d{0,3}[a-z]{0,3})(?![a-z0-9])/i)||[])[1]||'';
+  for(const p of pages){
+    if(locatelli){
+      const f=p.find(i=>/^fermata$/i.test(i.s)),l=f&&p.find(i=>i.y>f.y+8&&i.y<f.y+32&&/^[A-Z]{0,2}\d{0,3}[A-Za-z]?$/.test(i.s)&&i.x<f.x+140);
+      line=l?l.s:line;readLocatelli(p,'Locatelli '+(line||byName),tables);
+    }else{
+      const l=p.map(i=>i.s.match(/^linea\s+"?([A-Z]\w{0,6})"?$/i)).find(Boolean),fun=p.some(i=>/^funivia\b/i.test(i.s)&&i.x<260);
+      line=l?l[1]:fun?'Funivia Albino - Selvino':byName.toUpperCase();readArriva(p,(arriva?'Arriva ':'')+(line||'senza nome'),tables);
+    }
+  }
+  const text=all.map(i=>i.s).join('\n'),m=(created||'').match(/(\d{4})(\d\d)(\d\d)/);
+  let from='',v=text.match(/in vigore dal (\d+ \S+ \d{4}) al (\d+) (\S+ \d{4})/i);
+  if(v)from='valido dal '+v[1].toLowerCase()+' al '+v[2]+' '+v[3].toLowerCase();
+  else if(v=text.match(/from (\d\d\/\d\d\/\d{4})[\s\S]*?to (\d\d\/\d\d\/\d{4})/i))from='valido dal '+v[1]+' al '+v[2];
+  if(/sospeso il 25 dicembre/i.test(text))from+=(from?', ':'')+'sospesa il 25 dicembre';
+  return[...new Set(tables.map(t=>t.line))].map(line=>{
+    const list=tables.filter(t=>t.line===line);setSections(list);
+    const d=from.match(/dal (\d\d)\/(\d\d)\/(\d{4})/),pdf=m?m.slice(1).join('-'):d?d[3]+'-'+d[2]+'-'+d[1]:'';
+    return{line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse\n'+mergeSeasons(tablesToText(list))};
+  });
+}
+/* ---- TEB (tram): sopra ogni colonna una sigla dice in quali giorni passa la corsa; righe di treni e autobus sopra e sotto ---- */
+// lun-ven di scuola, lun-ven di vacanza, sabato di scuola, sabato di vacanza
+const TEB_DAYS={'':[1,2,4,5],SCO6:[1,4],'SCO6/':[1,4],'SCO6#':[1,4],SCO5:[1],SCOS:[4],VS:[2,5],FER5:[1,2],'1':[1,2,5],'2':[2,4,5]};
+const capital=s=>s.toLowerCase().replace(/(^|[\s.'-])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase()).replace(/\b(Bg|Fs)\b/g,x=>x.toUpperCase());
+function tebBlocks(pages,created){
+  const tables=[];
+  for(const p of pages){
+    const f=p.find(i=>/^fermate teb$/i.test(i.s));if(!f)continue;
+    const top=p.filter(i=>i.y>f.y),l=top.map(i=>i.s.match(/^linea\s+(T\d+)$/i)).find(Boolean),arrow=top.find(i=>/[›>]/.test(i.s)),way=arrow&&top.filter(i=>Math.abs(i.y-arrow.y)<1&&Math.abs(i.x-arrow.x)<60&&!/^linea|^luned|^festiv/i.test(i.s)).sort((a,b)=>a.x-b.x).map(i=>i.s).join(' '),day=top.find(i=>/^(luned|festiv)/i.test(i.s));
+    if(!l||!way||!day)return[];
+    const bottom=Math.max(-Infinity,...p.filter(i=>i.y<f.y-3&&/^(bus|treno)\b/i.test(i.s)).map(i=>i.y)),band=p.filter(i=>i.y<f.y-3&&i.y>bottom+3);
+    const times=pieces(band,/(?:[01]?\d|2[0-3])[:.][0-5]\d/g),cols=[];
+    for(const t of times)if(!nearest(cols,t.c,3))cols.push({c:t.c,code:''});
+    const fest=/^festiv/i.test(day.s);
+    for(const k of pieces(p.filter(i=>Math.abs(i.y-f.y)<3&&i.x>f.x+f.w),/\S+/g)){const c=nearest(cols,k.c,6);if(c)c.code+=k.s.toUpperCase()}
+    // una sigla mai vista: meglio niente che giorni sbagliati
+    if(cols.some(c=>fest?c.code:!TEB_DAYS[c.code]))return[];
+    const first=Math.min(...cols.map(c=>c.c)),rows=[];
+    for(const n of band.filter(i=>i.x+i.w<first&&/[a-z]{2}/i.test(i.s)).sort((a,b)=>b.y-a.y||a.x-b.x)){const q=rows.find(q=>Math.abs(q.y-n.y)<2);if(q)q.name+=' '+n.s;else rows.push({y:n.y,name:n.s})}
+    const at=re=>rows.findIndex(r=>re.test(r.name)),boldone=at(/^torre boldone$/i),ranica=at(/^ranica$/i);
+    if(cols.some(c=>/[/#]/.test(c.code))&&(boldone<0||ranica<0))return[];
+    tables.push({line:l[1].toUpperCase(),section:way,title:way,rows:rows.map((r,n)=>({name:capital(r.name.replace(/\s+/g,' ')),cells:times.filter(t=>Math.abs(t.y-r.y)<3).flatMap(t=>{
+      const c=nearest(cols,t.c,3),cell=(x,d)=>({x,t:t.s,s:false,days:d.map(i=>DAYS[i]),wd:'',note:''});if(!c)return[];
+      const x=c.c*10,d=fest?[6]:TEB_DAYS[c.code];
+      // SCO6/ e SCO6#: il sabato di scuola la corsa è più corta, quindi diventa una corsa a parte
+      if(/[/#]/.test(c.code))return[cell(x,[1]),...((c.code.endsWith('/')?n<=boldone:n>=ranica)?[cell(x+5,[4])]:[])];
+      return[cell(x,d)]})})).filter(r=>r.cells.length)});
+  }
+  const text=pages.flat().map(i=>i.s).join(' ').replace(/\s+/g,' '),v=text.match(/in vigore dal (\d+) ([a-z]+) (20\d\d)/i),m=(created||'').match(/(\d{4})(\d\d)(\d\d)/),pdf=m?m.slice(1).join('-'):'';
+  const from=(v?'in vigore dal '+v[1]+' '+v[2].toLowerCase()+' '+v[3]:'')+(/25 dicembre( 20\d\d)? ?: ?servizio sospeso/i.test(text)?(v?', ':'')+'sospesa il 25 dicembre':'');
+  return[...new Set(tables.map(t=>t.line))].map(line=>({line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse\n'+mergeSeasons(tablesToText(tables.filter(t=>t.line===line)))}));
+}
+const MONTHS=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+function pdfInfo(pages,fileName,created){
+  let line='',from='',best=0,m;
+  if(/e-?brt/i.test(fileName))line='e-BRT';
+  else if(/funicolar/i.test(fileName))line='Funicolari';
+  else if(m=fileName.match(/linea[-_ ]*(\d{1,3}[a-z]?|[a-z]{1,2}\d?)(?![a-z0-9])/i))line=m[1].toUpperCase();
+  for(const p of pages){
+    if(!line)for(const i of p)if(m=i.s.trim().match(/^linea\s+(\S+)$/i))line=m[1];
+    if(p.some(i=>/in vigore/i.test(i.s)))for(const i of p)if(m=i.s.match(/(\d{1,2})°?\s+([a-z]+)\s+(20\d\d)/i)){
+      const k=MONTHS.indexOf(m[2].toLowerCase()),v=+m[3]*400+k*31+ +m[1];if(k>=0&&v>best){best=v;from='in vigore dal '+m[1]+' '+MONTHS[k]+' '+m[3]}
+    }
+  }
+  if(!line&&pages[0]){const n=pages[0].filter(i=>/^\d{1,3}[A-Z]?$/.test(i.s.trim())).sort((a,b)=>b.h-a.h)[0];if(n)line=n.s.trim()}
+  m=(created||'').match(/(\d{4})(\d\d)(\d\d)/);
+  return{line:line||fileName.replace(/\.pdf$/i,'').replace(/[|#_-]+/g,' ').replace(/\s+/g,' ').trim().replace(/^./,c=>c.toUpperCase()),from:from||(m?'PDF del '+ +m[3]+' '+MONTHS[m[2]-1]+' '+m[1]:''),pdf:m?m.slice(1).join('-'):''};
+}
+// un PDF può contenere più linee: un blocco per ognuna
+function pagesToBlocks(pages,fileName,created){
+  pages=pages.map(p=>p.map(i=>({...i,s:i.s.trim()})));
+  if(pages.some(p=>p.some(i=>/^fermate teb$/i.test(i.s))))return tebBlocks(pages,created);
+  const other=provinceBlocks(pages,fileName,created);if(other)return other;
+  const lines=[];let section='';
+  for(let p of pages){
+    p=oneLayer(p);
+    const timed=p.some(i=>TIME.test(i.s)),s=[...new Set(p.map(i=>i.s).filter(s=>timed?s==='Andata'||s==='Ritorno':/^(andata|ritorno)$/i.test(s)).map(s=>s.toLowerCase()))];
+    if(s.length===1)section=s[0];
+    readPage(p,lines,section);
+  }
+  const info=pdfInfo(pages,fileName,created),tables=linesToTables(lines);
+  // sopra ogni tabella ci deve essere un giorno: altrimenti è un tipo di orario che non conosco, e meglio niente che orari sbagliati
+  if(!tables.every(t=>t.labels.every(l=>/^(luned|sabato|domenica|festiv|feriale)/i.test(l.s))))return[];
+  const body=tablesToText(tables);
+  return body?[{...info,text:'## '+info.line+' | '+info.from+' | pdf '+info.pdf+' | corse\n'+body}]:[];
+}
+// pezzi di testo di una pagina di pdf.js, con posizione e dimensioni
+const pageItems=content=>content.items.filter(i=>i.str.trim()).map(i=>({s:i.str,x:i.transform[4],y:i.transform[5],w:i.width,rot:Math.abs(i.transform[1])>.1,h:Math.hypot(i.transform[2],i.transform[3])}));

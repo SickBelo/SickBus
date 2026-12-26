@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sick Bus</title>
+<meta name="description" content="Orari programmati degli autobus di Bergamo e provincia, letti dai PDF delle aziende. App non ufficiale.">
+<meta name="theme-color" content="#0b7a5b">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#17201d;--mut:#5d6b66;--acc:#0b7a5b;--line:#d8e0dd}
+@media (prefers-color-scheme:dark){:root{--bg:#101513;--card:#1a211e;--ink:#eaf1ee;--mut:#9aaba5;--acc:#46c39c;--line:#2c3733}}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;max-width:520px;margin-inline:auto}
+h1{font-size:1.35rem;margin:0 0 2px}p{margin:4px 0;color:var(--mut)}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+label{display:block;font-size:.85rem;color:var(--mut);margin:8px 0 4px}
+select,textarea,button{font:inherit;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px}
+textarea{min-height:200px;font:16px ui-monospace,monospace}
+button{margin-top:8px;cursor:pointer}button.main{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+summary{cursor:pointer;font-weight:600}
+nav{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:1}nav button{margin:0;padding:10px 4px}nav button[aria-current]{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+body:not([data-tab=orari]) #view,body:not([data-tab=orari]) #empty,body:not([data-tab=fav]) #favbox,body:not([data-tab=ed]) #ed{display:none}
+.fav{display:flex;gap:6px}.fav button:first-child{flex:1;text-align:left}.fav button:last-child{width:48px}
+h2{font-size:1.1rem;margin:18px 0 4px;padding-bottom:4px;border-bottom:2px solid var(--acc)}
+.next{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
+.next b{font-size:1.7rem;font-variant-numeric:tabular-nums}
+#all{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;font-variant-numeric:tabular-nums;text-align:center}
+#all .past{opacity:.4}#all sup{font-size:.65em;color:var(--mut)}#legend,#info{font-size:.85rem}#legend{margin-top:10px}
+.where{text-align:right}.where small{display:block;color:var(--mut)}#lines .fav{align-items:center;border-bottom:1px solid var(--line);padding:4px 0}#lines p{flex:1}.fav button:last-child{flex:none}#msg p{margin:8px 0}
+button.next{margin:0;padding:8px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}#all button{margin:0;padding:8px 0;border:0;background:none}#hint{font-size:.85rem}#route{scroll-margin-top:70px}.step{display:flex;gap:14px;padding:7px 0;border-bottom:1px solid var(--line)}.step b{font-variant-numeric:tabular-nums}.steps .step:first-child{color:var(--acc);font-weight:600}.before{border:0;padding:0}.before .step{color:var(--mut)}
+
+#ed h3{font-size:.95rem;margin:14px 0 4px}.check{display:flex;gap:10px;align-items:center;font-size:1rem;color:var(--ink);margin:0;padding:6px 0}.check input{width:20px;height:20px}#checked{font-size:.85rem}
+
+[hidden]{display:none!important}h1{margin-bottom:6px}
+#pick{display:flex;justify-content:space-between;align-items:center;margin:0;padding:14px;text-align:left}#pick b{font-size:1.3rem}#pick span{color:var(--acc);font-size:.9rem}
+input[type=search]{font:inherit;width:100%;border-radius:10px;border:2px solid var(--acc);background:var(--bg);color:var(--ink);padding:12px;margin-top:8px}
+#results h3{font-size:.85rem;color:var(--mut);margin:14px 0 2px}.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}.chips button{margin:0;padding:16px 4px;font-weight:700;overflow-wrap:anywhere}
+.hit{text-align:left}.hit small{display:block;color:var(--mut)}
+#dirs{display:grid;gap:6px}#dirs button{margin:0;text-align:left;padding:12px}#dirs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+#stop{padding:14px}
+#next .next:first-child{border:2px solid var(--acc);border-radius:12px;padding:12px}#next .next:first-child b{font-size:2.6rem}
+details.flat{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0 0;margin-top:14px}
+#intro{font-size:.9rem}dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(360px,calc(100% - 32px))}dialog::backdrop{background:#0008}dialog h2{margin:0 0 8px}dialog div{display:flex;gap:10px;margin-top:10px}dialog button{padding:14px}a{color:var(--acc)}#pdf{position:absolute;width:1px;height:1px;opacity:0}.big{background:var(--acc);color:var(--card);font-weight:600;font-size:1.05rem;text-align:center;border-radius:12px;padding:16px;margin:12px 0;cursor:pointer}#pdf:focus-visible+#msg{outline:2px solid var(--acc)}.mine{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.mine span{flex:1}.mine small{display:block;color:var(--mut)}.mine button{width:48px;flex:none;margin:0}#lines h3{font-size:.85rem;color:var(--mut);margin:14px 0 2px}#empty h2{margin-top:4px}
+
+#body.away{display:none}.fav .favgo{display:flex;gap:12px;align-items:center}.favgo b{font-size:1.6rem;font-variant-numeric:tabular-nums}.favgo small{display:block;color:var(--mut)}
+</style></head><body>
+<h1>Sick Bus</h1>
+<p id="intro">Orari <strong>programmati</strong> di ATB, TEB, Arriva e Locatelli: non mostra ritardi né corse saltate. App non ufficiale, confronta le corse importanti con gli orari dell’azienda.</p>
+<nav><button data-t="orari">Orari</button><button data-t="fav">★ Preferiti</button><button data-t="ed">Impostazioni</button></nav>
+<section id="favbox"><p id="nofav">Nessun preferito: nella scheda Orari tocca “☆ Aggiungi ai preferiti”.</p><div id="favs"></div></section>
+<section id="view" hidden>
+<button id="pick" aria-expanded="false"><b id="pickname">Scegli la linea</b><span>Cambia linea ▾</span></button>
+<div id="picker" hidden><input id="q" type="search" placeholder="Cerca linea, paese o fermata" aria-label="Cerca linea, paese o fermata" autocomplete="off"><div id="results"></div></div>
+<select id="line" hidden></select>
+<p id="error" role="status"></p>
+<div id="body">
+<label for="set">Dove vai?</label><div id="dirs"></div><select id="set"></select>
+<label for="stop">Da dove sali?</label><select id="stop"></select>
+<label for="day" id="daysum">Quando parti?</label><select id="day"></select>
+<h2>Prossime corse</h2>
+<div id="next" aria-live="polite"></div>
+<p id="hint">Tocca un orario per vedere il percorso di quella corsa.</p>
+<div id="route" hidden><h2>Percorso</h2><div id="trip"></div><button id="close">Chiudi percorso</button></div>
+<button id="star"></button>
+<details class="flat"><summary>Tutti gli orari della giornata</summary><div id="all"></div><div id="legend"></div></details>
+<p id="info"></p>
+</div>
+</section>
+<section id="empty" hidden>
+<h2>Aggiungi la tua prima linea</h2>
+<p>1. Scarica il PDF degli orari dal sito dell’azienda: <a href="https://www.atb.bergamo.it/trasporti-pubblici/linee" target="_blank" rel="noopener">ATB</a>, <a href="https://www.teb.bergamo.it/it/fermate" target="_blank" rel="noopener">TEB</a>, <a href="https://www.bergamotrasporti.it/orari-stampabili-in-vigore/" target="_blank" rel="noopener">Arriva</a> o <a href="https://www.autoservizilocatelli.it/it/orari-e-mappa" target="_blank" rel="noopener">Locatelli</a>.</p>
+<p>2. Sceglilo qui. Puoi prenderne più di uno insieme.</p>
+<label for="pdf" class="big">Scegli i PDF</label>
+</section>
+<section id="ed">
+<label for="pdf" class="big">+ Aggiungi linee da PDF</label>
+<input type="file" id="pdf" multiple accept="application/pdf,.pdf">
+<div id="msg" role="status"></div>
+<p>Gli orari restano su questo dispositivo e non si aggiornano da soli: quando un’azienda li cambia, carica il PDF nuovo e sostituisce quello vecchio. PDF di <a href="https://www.atb.bergamo.it/trasporti-pubblici/linee" target="_blank" rel="noopener">ATB</a>, <a href="https://www.teb.bergamo.it/it/fermate" target="_blank" rel="noopener">TEB</a>, <a href="https://www.bergamotrasporti.it/orari-stampabili-in-vigore/" target="_blank" rel="noopener">Arriva</a>, <a href="https://www.autoservizilocatelli.it/it/orari-e-mappa" target="_blank" rel="noopener">Locatelli</a>.</p>
+<div id="mine"><h2>Le tue linee</h2><div id="lines"></div></div>
+<details class="flat"><summary>Correggi il testo degli orari</summary>
+<label for="src"><code>## linea</code> apre una linea, <code># direzione | giorno</code> un orario, poi una riga per fermata.</label>
+<textarea id="src"></textarea>
+<button class="main" id="save">Salva</button>
+</details>
+</section>
+<dialog id="ask" aria-labelledby="askname"><h2 id="askname"></h2><p>Per vederla di nuovo dovrai ricaricare il suo PDF. Vuoi procedere?</p><div><button id="no" autofocus>No</button><button id="yes" class="main">Sì</button></div></dialog>
+<script src="vendor/pdf.min.js"></script><script src="lib.js"></script><script src="ui.js"></script>
+</body></html>
