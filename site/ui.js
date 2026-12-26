@@ -259,10 +259,7 @@ $('pdf').onchange=async()=>{
       for(const b of found){
         $('msg').append(el('p',report(b,addLine(b))));good++;
       }
-    }catch(e){
-      p.textContent='Non riesco a leggere '+f.name+': '+e.message;
-      if(e.link){const a=el('a','Apri il link del PDF');a.href=e.link;a.target='_blank';a.rel='noopener';p.append(' ',a)}
-    }
+    }catch(e){p.textContent='Non riesco a leggere '+f.name+': '+e.message}
   }
   if(good){const go=el('button','Vedi gli orari','main');go.onclick=()=>tab('orari');$('msg').append(el('p','Confronta un paio di corse con il PDF.'),go)}
   $('pdf').value='';
@@ -270,9 +267,6 @@ $('pdf').onchange=async()=>{
 // Un file TXT può essere un PDF salvato col nome sbagliato, oppure un testo nel formato dell'app (vedi lib.js)
 async function readFile(file){
   const start=new TextDecoder('latin1').decode(await file.slice(0,1024).arrayBuffer());
-  // sul telefono, da «Condividi», a volte si salva l'indirizzo del PDF e non il PDF
-  const link=start.trim().match(/^https?:\/\/\S+$/i);
-  if(link)throw Object.assign(Error('contiene solo il link, non il PDF. Apri il link, scarica il PDF con il pulsante ⬇ e poi caricalo qui.'),{link:link[0]});
   if(start.includes('%PDF-')||!/\.txt$/i.test(file.name)&&file.type!=='text/plain')return readPdf(file);
   const bytes=await file.arrayBuffer();let text;
   try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}catch{text=new TextDecoder('windows-1252').decode(bytes)}
