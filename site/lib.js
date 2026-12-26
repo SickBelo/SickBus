@@ -44,15 +44,22 @@ function parse(text){
     })};
   });
 }
-// una direzione può avere due capolinea (il 51 va al Cimitero oppure a Gandhi): vanno scritti tutti e due
+// una direzione può avere più capolinea (il 51 va al Cimitero oppure a Gandhi): si scrivono tutti
+const HUB=/^(Stazione|Porta Nuova|Tiraboschi|Papa Giovanni|Camozzi|Mattioli|Monte Gleno|Berenson)\b/;
 function dirLabel(sets){
-  const dir=sets[0].dir,main=dir.replace(/^Verso /,''),bare=n=>n.replace(/ \(\d° passaggio\)$/,'');
-  if(main===dir||!sets[0].cols)return dir;
-  const trips=sets.flatMap(x=>[...x.trips.values()].map(t=>t.map(q=>bare(q.name)))),count=new Map,town=n=>n.split(' ')[0].toLowerCase();
+  const dir=sets[0].dir,main=dir.replace(/^Verso /,'').replace(/ \((andata|ritorno)\)$/,''),bare=n=>n.replace(/ \(\d° passaggio\)$/,''),town=n=>n.split(' ')[0].toLowerCase();
+  if(!dir.startsWith('Verso ')||!sets[0].cols)return dir;
+  const trips=sets.flatMap(x=>[...x.trips.values()].map(t=>t.map(q=>bare(q.name)))),count=new Map,names=[main];
   for(const t of trips)if(t.length>1)count.set(t[t.length-1],(count.get(t[t.length-1])||0)+1);
-  // un ramo: corse che finiscono lì senza passare dal capolinea principale, e nessuna che ci passa e prosegue
-  const branch=[...count].filter(([end,n])=>n>=trips.length*.1&&end!==main&&town(end)!==town(main)&&trips.every(t=>{const i=t.indexOf(end);return i<0||i===t.length-1&&!t.includes(main)})).sort((a,b)=>b[1]-a[1])[0];
-  return branch?dir+' o '+branch[0]:dir;
+  // non sono capolinea le corse che si fermano prima, in centro o a una fermata dove le altre proseguono
+  for(const[end,n]of[...count].sort((a,b)=>b[1]-a[1])){
+    const pass=trips.filter(t=>{const i=t.indexOf(end);return i>=0&&i<t.length-1}).length;
+    if(n>=Math.max(2,trips.length*.04)&&pass<n&&!HUB.test(end)&&!names.some(x=>town(x)===town(end)))names.push(end);
+  }
+  if(names.length===1)return dir;
+  // con tanti nomi si lascia fuori il numero della fermata, per non fare un pulsante enorme
+  const short=names.length>2?names.map(x=>x.replace(/ (?:fermata |fr\. ?)\d+\w*$/,'')):names;
+  return'Verso '+short.slice(0,-1).join(', ')+' o '+short[short.length-1];
 }
 // divide il testo nei blocchi delle linee, per sostituirne una senza toccare le altre
 const blocks=text=>new Map(text.split(/^(?=##(?!#))/m).filter(b=>b.trim()).map(b=>{const m=b.match(/^##\s*([^|\n]*)/);return[m?m[1].trim():'e-BRT',(m?'':'## e-BRT\n')+b.trim()]}));
@@ -450,6 +457,12 @@ function pagesToBlocks(pages,fileName,created){
     readPage(p,lines,section);
   }
   const info=pdfInfo(pages,fileName,created),tables=linesToTables(lines);
+  // nelle linee corte andata e ritorno stanno nella stessa pagina: se le fermate sono in ordine contrario è l'altra direzione
+  tables.forEach((t,n)=>{
+    if(!t.section)return;
+    const against=u=>{const m=u.rows.map(r=>r.name),p=t.rows.map(r=>m.indexOf(r.name)).filter(i=>i>=0);let up=0;p.slice(1).forEach((v,i)=>up+=Math.sign(v-p[i]));return p.length>1&&up<=0};
+    const first=tables.slice(0,n).find(u=>u.section===t.section);if(first&&against(first))t.section+=' 2';
+  });
   // sopra ogni tabella ci deve essere un giorno: altrimenti è un tipo di orario che non conosco, e meglio niente che orari sbagliati
   if(!tables.every(t=>t.labels.every(l=>/^(luned|sabato|domenica|festiv|feriale)/i.test(l.s))))return[];
   const body=tablesToText(tables);
