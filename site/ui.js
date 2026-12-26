@@ -120,12 +120,22 @@ function drawStops(){
     b.onclick=()=>{$('stop').value=n;openStops(false);show();$('stoppick').focus({preventScroll:true})};return b}):[el('p',noStop(hit))]));
   $('stoplist').scrollTop=0;
 }
-$('stoppick').onclick=()=>openStops($('stopbox').hidden);
+$('stoppick').onclick=()=>{const open=$('stopbox').hidden;openDays(false);openStops(open)};
 $('sq').oninput=drawStops;
 $('sq').onkeydown=e=>{
   if(e.key==='Escape'){openStops(false);$('stoppick').focus()}
   else if(e.key==='Enter'&&words($('sq').value).length)$('stoplist').querySelector('button')?.click();
 };
+// Scelta del giorno: stesso menu delle fermate, senza ricerca perché i giorni sono pochi
+function openDays(open){
+  $('daylist').hidden=!open;$('daypick').setAttribute('aria-expanded',open);if(!open)return;
+  const all=[...$('day').options].map(o=>o.value),now=todayDay(all,$('line').value);
+  $('daylist').replaceChildren(...all.map(d=>{
+    const b=el('button',d+(d===now?' (oggi)':''));b.setAttribute('aria-pressed',d===$('day').value);
+    b.onclick=()=>{$('day').value=d;$('day').onchange();$('daypick').focus({preventScroll:true})};return b}));
+}
+$('daypick').onclick=()=>{const open=$('daylist').hidden;openStops(false);openDays(open)};
+$('daylist').onkeydown=e=>{if(e.key==='Escape'){openDays(false);$('daypick').focus()}};
 // le direzioni sono pulsanti; se sono tante resta il menu a tendina
 function drawDirs(){
   const all=[...$('set').options].map(o=>o.value),few=all.length<=4;
@@ -147,7 +157,8 @@ function show(){
   const on=favs().some(a=>same(a,set.line,set.dir,st.name));
   $('star').textContent=on?'★ Togli dai preferiti':'☆ Aggiungi ai preferiti';
   drawFavs();drawRoute();drawDirs();
-  $('pickname').textContent=lineName(set.line);$('stopname').textContent=st.name;
+  $('pickname').textContent=lineName(set.line);$('stopname').textContent=st.name;$('dayname').textContent=set.day;
+  const one=$('day').options.length<2;$('daypick').disabled=one;$('daypick').lastElementChild.hidden=one;
   $('daysum').textContent='Quando parti?'+(set.day===day?' (oggi)':day?' (non è oggi)':'');
   put(KEY+'-sel',JSON.stringify([set.dir,st.name,set.line]));
 }
@@ -176,7 +187,7 @@ for(const id of['next','all'])$(id).onclick=e=>{
   pick={key:pickKey(),trip:x.trip,t:x.t,s:x.s,end:x.end};drawRoute();$('route').scrollIntoView({behavior:'smooth',block:'start'});
 };
 $('close').onclick=()=>{pick=null;drawRoute()};
-function stops(want){openStops(false);fill($('stop'),current().stops.map(x=>x.name),want??$('stop').value);show()}
+function stops(want){openStops(false);openDays(false);fill($('stop'),current().stops.map(x=>x.name),want??$('stop').value);show()}
 function days(want){const l=setsOf($('line').value,$('set').value).map(x=>x.day);fill($('day'),l,l.includes(want)?want:shownDay(l,$('line').value))}
 // solo per ATB, che nel PDF scrive i due capolinea; cambia il nome mostrato, non quello salvato nei preferiti
 const dirName=(line,d)=>operator(line)==='ATB'?dirLabel(setsOf(line,d)):d;
