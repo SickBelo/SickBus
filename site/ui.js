@@ -156,9 +156,9 @@ function show(){
     w.append(el('span',d===0?'adesso':d<60?'tra '+d+' min':'tra '+Math.floor(d/60)+' h '+d%60+' min'),el('small',(here(x)?'termina qui':e?'fino a '+e:'')+(x.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')));
     r.dataset.trip=st.times.indexOf(x);r.append(el('b',fmt(x.t)),w);return r}):[el('p','Nessun’altra corsa più tardi in questo orario.')]));
   $('all').replaceChildren(...st.times.map(x=>{const s=el('button',fmt(x.t),x.t<now?'past':'');s.dataset.trip=st.times.indexOf(x);if(mark(x))s.append(el('sup',mark(x)));return s}));
-  const codes=uniq(st.times.filter(x=>x.end&&mark(x).endsWith(x.end)).map(x=>x.end)).sort(),plain=codes.length&&st.times.some(x=>!here(x)&&!mark(x).replace('S',''));
+  const codes=uniq(st.times.filter(x=>x.end&&mark(x).endsWith(x.end)).map(x=>x.end)).sort();
   $('legend').replaceChildren(...(st.times.some(x=>x.s)?[el('p','S = solo nei giorni di scuola')]:[]),...(st.times.some(here)?[el('p','T = termina qui')]:[]),
-    ...codes.map(c=>{const k=endOf(set,c);return el('p',c+' = '+[k.name!==main&&st.times.some(x=>x.end===c&&!here(x))?'termina a '+k.name:'',k.only,k.note].filter(Boolean).join('; '))}),...(plain?[el('p','Senza lettera = termina a '+main)]:[]));
+    ...codes.map(c=>{const k=endOf(set,c);return el('p',c+' = '+[k.name!==main&&st.times.some(x=>x.end===c&&!here(x))?'termina a '+k.name:'',k.only,k.note].filter(Boolean).join('; '))}));
   const on=favs().some(a=>same(a,set.line,set.dir,st.name));
   $('star').textContent=on?'★ Togli dai preferiti':'☆ Aggiungi ai preferiti';
   drawFavs();drawRoute();drawDirs();
