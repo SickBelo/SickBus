@@ -15,7 +15,7 @@ select,textarea,button{font:inherit;width:100%;border-radius:10px;border:1px sol
 textarea{min-height:200px;font:16px ui-monospace,monospace}
 button{margin-top:8px;cursor:pointer}button.main{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
 summary{cursor:pointer;font-weight:600}
-nav{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:1}nav button{margin:0;padding:10px 4px}nav button[aria-current]{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+nav{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:1}nav button{margin:0;padding:8px 4px;line-height:1.25}nav button[aria-current]{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
 body:not([data-tab=orari]) #view,body:not([data-tab=orari]) #empty,body:not([data-tab=fav]) #favbox,body:not([data-tab=ed]) #ed{display:none}
 .fav{display:flex;gap:6px}.fav button:first-child{flex:1;text-align:left}.fav button:last-child{width:48px}
 h2{font-size:1.1rem;margin:18px 0 4px;padding-bottom:4px;border-bottom:2px solid var(--acc)}
@@ -24,7 +24,7 @@ h2{font-size:1.1rem;margin:18px 0 4px;padding-bottom:4px;border-bottom:2px solid
 #all{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;font-variant-numeric:tabular-nums;text-align:center}
 #all .past{opacity:.4}#all sup{font-size:.65em;color:var(--mut)}#legend,#info{font-size:.85rem}#legend{margin-top:10px}
 .where{text-align:right}.where small{display:block;color:var(--mut)}#lines .fav{align-items:center;border-bottom:1px solid var(--line);padding:4px 0}#lines p{flex:1}.fav button:last-child{flex:none}#msg p{margin:8px 0}
-button.next{margin:0;padding:8px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}#all button{margin:0;padding:8px 0;border:0;background:none}#hint{font-size:.85rem}#route{scroll-margin-top:70px}.step{display:flex;gap:14px;padding:7px 0;border-bottom:1px solid var(--line)}.step b{font-variant-numeric:tabular-nums}.steps .step:first-child{color:var(--acc);font-weight:600}.before{border:0;padding:0}.before .step{color:var(--mut)}
+button.next{margin:0;padding:8px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}#all button{margin:0;padding:8px 0;border:0;background:none}#hint{font-size:.85rem}#route{scroll-margin-top:84px}.step{display:flex;gap:14px;padding:7px 0;border-bottom:1px solid var(--line)}.step b{font-variant-numeric:tabular-nums}.steps .step:first-child{color:var(--acc);font-weight:600}.before{border:0;padding:0}.before .step{color:var(--mut)}
 
 #ed h3{font-size:.95rem;margin:14px 0 4px}.check{display:flex;gap:10px;align-items:center;font-size:1rem;color:var(--ink);margin:0;padding:6px 0}.check input{width:20px;height:20px}#checked{font-size:.85rem}
 
@@ -47,7 +47,7 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 </style></head><body>
 <h1>Sick Bus</h1>
 <p id="intro">Orari <strong>programmati</strong> di ATB, TEB, Arriva, Locatelli, SAI e Addabus: non mostra ritardi né corse saltate. App non ufficiale, confronta le corse importanti con gli orari dell’azienda.</p>
-<nav><button data-t="orari">Orari</button><button data-t="fav">★ Preferiti</button><button data-t="ed">Impostazioni</button></nav>
+<nav><button data-t="orari">Orari</button><button data-t="fav">★ Preferiti</button><button data-t="ed">Impostazioni e guida</button></nav>
 <section id="favbox"><p id="nofav">Nessun preferito: nella scheda Orari tocca “☆ Aggiungi ai preferiti”.</p><div id="favs"></div></section>
 <section id="view" hidden>
 <button id="pick" aria-expanded="false"><b id="pickname">Scegli la linea</b><span>Cambia linea ▾</span></button>
@@ -104,7 +104,7 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 <p>Se il PDF è già aperto, tocca <strong>⋮</strong> e poi <strong>⬇</strong>.</p>
 <p><small>Non usare «Condividi»: a volte salva solo l’indirizzo e l’app non può leggerlo.</small></p></article>
 <article hidden><h2 tabindex="-1">Caricalo nell’app</h2>
-<p>Torna qui e tocca il pulsante verde. Lo trovi anche in <strong>Impostazioni</strong>.</p>
+<p>Torna qui e tocca il pulsante verde. Lo trovi anche in <strong>Impostazioni e guida</strong>.</p>
 <div class="demo" aria-hidden="true"><span class="fake">+ Aggiungi linee da PDF</span></div>
 <p>Scegli il file nella cartella <strong>Download</strong>. Puoi prenderne più di uno insieme.</p>
 <p>Quando vedi <strong>✓</strong> e il nome della linea, è pronta.</p></article>
