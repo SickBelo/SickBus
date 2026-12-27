@@ -101,7 +101,7 @@ function lineGraph(sets){
   const prev=new Map([...next.keys()].map(x=>[x,[]]));for(const[a,s]of next)for(const b of s)prev.get(b).push(a);
   // percorso principale: quello con più passaggi
   const best=new Map,score=x=>{if(!best.has(x)){let m=0,to;for(const y of next.get(x)){const v=score(y);if(v>m){m=v;to=y}}best.set(x,{v:m+count.get(x),to})}return best.get(x).v};
-  let at;for(const x of next.keys())if(at===undefined||score(x)>score(at))at=x;
+  let at,top=0;for(const x of next.keys())if(score(x)>top){top=score(x);at=x}
   const main=[];while(at!==undefined){main.push(at);at=best.get(at).to}
   // ordine delle righe: i rami che si uniscono stanno prima del punto di incontro, quelli che finiscono altrove subito dopo il bivio
   const rows=[],done=new Set,isMain=new Set(main),joins=x=>[...next.get(x)].some(y=>isMain.has(y)||joins(y));
