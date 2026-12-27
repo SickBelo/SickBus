@@ -41,6 +41,9 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 #intro{font-size:.9rem}dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(360px,calc(100% - 32px))}dialog::backdrop{background:#0008}dialog h2{margin:0 0 8px}dialog div{display:flex;gap:10px;margin-top:10px}dialog button{padding:14px}a{color:var(--acc)}#pdf{position:absolute;width:1px;height:1px;opacity:0}.big{background:var(--acc);color:var(--card);font-weight:600;font-size:1.05rem;text-align:center;border-radius:12px;padding:16px;margin:12px 0;cursor:pointer}#pdf:focus-visible+#msg{outline:2px solid var(--acc)}.mine{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.mine span{flex:1}.mine small{display:block;color:var(--mut)}.mine button{width:48px;flex:none;margin:0}#lines h3{font-size:.85rem;color:var(--mut);margin:14px 0 2px}#empty h2{margin-top:4px}
 
 #body.away{display:none}.fav .favgo{display:flex;gap:12px;align-items:center}.favgo b{font-size:1.6rem;font-variant-numeric:tabular-nums}.favgo small{display:block;color:var(--mut)}
+
+#guide{padding:0;width:min(440px,calc(100% - 24px))}#guide article{padding:18px 18px 0;min-height:min(390px,60vh)}#guide article p{margin:8px 0;color:var(--ink)}#guide small{color:var(--mut)}#guide h2{border:0;padding:0;margin:4px 0 8px;font-size:1.25rem;outline:none}#guide div.bar{margin:0;padding:12px 18px 18px}#guide .bar button{margin:0}#guide .bar button:disabled{visibility:hidden}#guide .top{margin:0;padding:12px 18px 0;justify-content:space-between;align-items:center;color:var(--mut);font-size:.9rem}#guide .top button{width:44px;margin:0;padding:8px}
+#guide .demo{display:block;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:12px}#guide .demo .fake{display:block;background:var(--acc);color:var(--card);font-weight:600;text-align:center;border-radius:10px;padding:12px}#guide .demo .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}#guide .demo .row:last-child{border:0}.demo .row span{color:var(--mut);text-align:right}.demo sup{font-size:.7em;color:var(--mut)}
 </style></head><body>
 <h1>Sick Bus</h1>
 <p id="intro">Orari <strong>programmati</strong> di ATB, TEB, Arriva, Locatelli, SAI e Addabus: non mostra ritardi né corse saltate. App non ufficiale, confronta le corse importanti con gli orari dell’azienda.</p>
@@ -74,8 +77,10 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 <p>1. Scarica il PDF degli orari dal sito dell’azienda: <a href="https://www.atb.bergamo.it/trasporti-pubblici/linee" target="_blank" rel="noopener">ATB</a>, <a href="https://www.teb.bergamo.it/it/fermate" target="_blank" rel="noopener">TEB</a>, <a href="https://www.bergamotrasporti.it/orari-stampabili-in-vigore/" target="_blank" rel="noopener">Arriva</a>, <a href="https://www.autoservizilocatelli.it/it/orari-e-mappa" target="_blank" rel="noopener">Locatelli</a>, <a href="https://www.saiautolinee.it/orari-e-linee" target="_blank" rel="noopener">SAI</a> o <a href="https://addabus.it/linee-e-orari/" target="_blank" rel="noopener">Addabus</a>.</p>
 <p>2. Sceglilo qui. Puoi prenderne più di uno insieme.</p>
 <label for="pdf" class="big">Scegli i PDF</label>
+<button data-guide>È la prima volta? Guarda come funziona</button>
 </section>
 <section id="ed">
+<button data-guide>Come funziona l’app</button>
 <label for="pdf" class="big">+ Aggiungi linee da PDF</label>
 <input type="file" id="pdf" multiple accept="application/pdf,.pdf,text/plain,.txt">
 <div id="msg" role="status"></div>
@@ -87,6 +92,38 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 <button class="main" id="save">Salva</button>
 </details>
 </section>
+<dialog id="guide" aria-label="Come funziona Sick Bus">
+<div class="top"><span id="gn" role="status"></span><button id="gx" aria-label="Chiudi la guida">✕</button></div>
+<article><h2 tabindex="-1">Cosa fa Sick Bus</h2>
+<p>Ti dice quando passa il prossimo bus o tram alla tua fermata, secondo gli orari programmati delle aziende.</p>
+<p>All’inizio l’app è <strong>vuota</strong>: aggiungi tu le linee che usi, caricando i PDF degli orari. Restano salvate su questo dispositivo.</p>
+<p><small>Non mostra ritardi né corse saltate.</small></p></article>
+<article hidden><h2 tabindex="-1">Scarica il PDF della linea</h2>
+<p>Apri il sito dell’azienda e cerca la tua linea: <span id="glinks"></span>.</p>
+<p>Sul telefono Android, con Chrome: <strong>tieni premuto</strong> il link del PDF e tocca <strong>«Scarica link»</strong>.</p>
+<p>Se il PDF è già aperto, tocca <strong>⋮</strong> e poi <strong>⬇</strong>.</p>
+<p><small>Non usare «Condividi»: a volte salva solo l’indirizzo e l’app non può leggerlo.</small></p></article>
+<article hidden><h2 tabindex="-1">Caricalo nell’app</h2>
+<p>Torna qui e tocca il pulsante verde. Lo trovi anche in <strong>Impostazioni</strong>.</p>
+<div class="demo" aria-hidden="true"><span class="fake">+ Aggiungi linee da PDF</span></div>
+<p>Scegli il file nella cartella <strong>Download</strong>. Puoi prenderne più di uno insieme.</p>
+<p>Quando vedi <strong>✓</strong> e il nome della linea, è pronta.</p></article>
+<article hidden><h2 tabindex="-1">Scegli la tua corsa</h2>
+<p>Nella scheda <strong>Orari</strong> rispondi a tre domande:</p>
+<div class="demo"><span class="row"><b>Dove vai?</b><span>la direzione</span></span><span class="row"><b>Da dove sali?</b><span>la fermata</span></span><span class="row"><b>Quando parti?</b><span>il giorno</span></span></div>
+<p>Il giorno di oggi è già scelto. Per trovare la fermata puoi scrivere una parte del nome.</p>
+<p>Per passare a un’altra linea tocca <strong>«Cambia linea»</strong>.</p></article>
+<article hidden><h2 tabindex="-1">Leggi gli orari</h2>
+<p>In alto ci sono le prossime corse. <strong>Tocca un orario</strong> per vedere tutte le fermate di quella corsa.</p>
+<p>Sotto trovi tutti gli orari della giornata. Le lettere piccole vogliono dire:</p>
+<div class="demo"><span class="row"><b>06:30<sup>T</sup></b><span>termina alla tua fermata</span></span><span class="row"><b>06:30<sup>a</sup></b><span>termina in un altro posto</span></span><span class="row"><b>07:10<sup>S</sup></b><span>solo nei giorni di scuola</span></span></div>
+<p><small>Il posto preciso è scritto sotto gli orari.</small></p></article>
+<article hidden><h2 tabindex="-1">Tienila a portata di mano</h2>
+<p><strong>☆ Aggiungi ai preferiti</strong> salva la fermata: la ritrovi nella scheda Preferiti con la prossima corsa.</p>
+<p>Per aprirla come un’app, in Chrome tocca <strong>⋮</strong> e poi <strong>«Aggiungi a schermata Home»</strong>. Dopo la prima volta funziona anche senza internet.</p>
+<p><strong>Gli orari non si aggiornano da soli.</strong> Quando l’azienda li cambia, scarica il PDF nuovo e caricalo: sostituisce quello vecchio.</p></article>
+<div class="bar"><button id="gb">Indietro</button><button id="gf" class="main">Avanti</button></div>
+</dialog>
 <dialog id="ask" aria-labelledby="askname"><h2 id="askname"></h2><p>Per vederla di nuovo dovrai ricaricare il suo PDF. Vuoi procedere?</p><div><button id="no" autofocus>No</button><button id="yes" class="main">Sì</button></div></dialog>
 <script src="vendor/pdf.min.js"></script><script src="lib.js"></script><script src="ui.js"></script>
 </body></html>

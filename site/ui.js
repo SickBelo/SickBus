@@ -290,6 +290,21 @@ async function readPdf(file){
   const meta=await doc.getMetadata().catch(()=>null);
   return pagesToBlocks(pages,file.name,meta&&meta.info&&meta.info.CreationDate);
 }
+// Guida a passi: si apre dalla schermata vuota e dalle impostazioni
+const steps=[...document.querySelectorAll('#guide article')];
+let step=0;
+function goStep(n){
+  step=n;steps.forEach((s,i)=>s.hidden=i!==n);
+  $('gn').textContent='Passo '+(n+1)+' di '+steps.length;
+  $('gb').disabled=!n;$('gf').textContent=n===steps.length-1?'Ho capito':'Avanti';
+  $('guide').scrollTop=0;steps[n].querySelector('h2').focus();
+}
+// gli stessi link della schermata iniziale
+$('glinks').append(...[...document.querySelectorAll('#empty a')].flatMap((a,i)=>i?[', ',a.cloneNode(true)]:[a.cloneNode(true)]));
+for(const b of document.querySelectorAll('[data-guide]'))b.onclick=()=>{$('guide').showModal();goStep(0)};
+$('gb').onclick=()=>goStep(step-1);
+$('gf').onclick=()=>step===steps.length-1?$('guide').close():goStep(step+1);
+$('gx').onclick=()=>$('guide').close();
 function tab(t){
   document.body.dataset.tab=t;if(t==='ed')$('ed').open=true;
   for(const b of document.querySelectorAll('nav button'))b.toggleAttribute('aria-current',b.dataset.t===t);
