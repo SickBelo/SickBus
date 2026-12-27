@@ -161,38 +161,75 @@ function show(){
     ...codes.map(c=>{const k=endOf(set,c);return el('p',c+' = '+[k.name!==main&&st.times.some(x=>x.end===c&&!here(x))?'termina a '+k.name:'',k.only,k.note].filter(Boolean).join('; '))}));
   const on=favs().some(a=>same(a,set.line,set.dir,st.name));
   $('star').textContent=on?'★ Togli dai preferiti':'☆ Aggiungi ai preferiti';
-  drawFavs();drawRoute();drawDirs();
+  if(pick&&pick.key!==pickKey())pick=null;
+  drawFavs();drawDirs();drawScheme();
   $('pickname').textContent=lineName(set.line);$('stopname').textContent=st.name;$('dayname').textContent=set.day;
   const one=$('day').options.length<2;$('daypick').disabled=one;$('daypick').lastElementChild.hidden=one;
   $('daysum').textContent='Quando parti?'+(set.day===day?' (oggi)':day?' (non è oggi)':'');
   put(KEY+'-sel',JSON.stringify([set.dir,st.name,set.line]));
 }
-// Percorso: le fermate di una sola corsa, da quella scelta in poi
+// corsa scelta toccando un orario: lo schema mostra solo quella
 let pick=null;
 const pickKey=()=>[$('line').value,$('set').value,$('day').value,$('stop').value].join('|');
-function drawRoute(){
-  if(pick&&pick.key!==pickKey())pick=null;
-  $('route').hidden=!pick;$('hint').hidden=!!pick;
-  if(!pick){$('route').dataset.sig='';return}
-  const set=current(),name=$('stop').value,sig=pick.key+'|'+pick.trip+'|'+pick.t;
-  if($('route').dataset.sig===sig)return;$('route').dataset.sig=sig;
-  const box=$('trip');
-  if(!set.cols){
-    box.replaceChildren(el('p','Per questa linea il percorso non è disponibile: controlla il testo degli orari caricati a mano.'));return;
+// ogni corsia accanto alla principale ha il suo colore, scelto perché si distingua anche con il daltonismo
+const tint=l=>l?' side l'+((l-1)%6+1):'';
+const pen=document.createElement('canvas').getContext('2d');
+function drawScheme(){
+  const line=$('line').value,dir=$('set').value,box=$('scheme'),name=$('stop').value,w=Math.floor(box.clientWidth);
+  if(!$('schemebox').open||!w)return;
+  // toccando un orario lo schema mostra solo quella corsa, con i suoi orari
+  const run=pick&&pick.key===pickKey()?pick:null,sig=[line,dir,name,w,run?pick.key+pick.trip+'/'+pick.t:''].join('|');if(box.dataset.sig===sig)return;box.dataset.sig=sig;
+  const set=current(),trip=run&&set.cols?set.trips.get(run.trip):null,g=lineGraph(trip?[{cols:true,trips:new Map([[0,trip]])}]:setsOf(line,dir)),mine=trip?trip.findIndex(x=>x.name===name&&x.t===run.t):-1;
+  if(!g.rows.length){box.replaceChildren(el('p','Per questa linea lo schema non è disponibile.'));return}
+  const NS='http://www.w3.org/2000/svg',mk=(tag,at,cls)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(cls)e.setAttribute('class',cls);return e};
+  const gap=Math.min(20,w*.3/g.lanes),X=l=>12+l*gap,start=X(g.lanes-1)+20,left=start+(trip?52:0),font=getComputedStyle(document.body).fontFamily;
+  // nomi su più righe se non ci stanno
+  let y=0;const Y=[],text=[];
+  for(const[i,x]of g.rows.entries()){
+    const on=trip?i===mine:x.split('\t')[0]===name,strong=on||g.ends.has(x),lines=[''];pen.font=(strong?'700 ':'')+'15px '+font;
+    // si va a capo dopo uno spazio, una virgola, una barra o un trattino
+    for(const t of(x.split('\t')[0]+(x.includes('\t')?' ('+x.split('\t')[1]+'° passaggio)':'')).match(/[^ ,/-]*(?:[ ,/-]+|$)/g)){const s=lines[lines.length-1];if(s&&pen.measureText((s+t).trim()).width>w-left-4)lines.push(t);else lines[lines.length-1]=s+t}
+    const h=14+lines.length*19;Y.push(y+h/2);text.push({lines,strong,on});y+=h;
   }
-  const all=set.trips.get(pick.trip),i=all.findIndex(x=>x.name===name),k=endOf(set,pick.end),row=x=>{const r=el('div','','step');r.append(el('b',fmt(x.t)),el('span',x.name));return r};
-  const head=el('p','Corsa delle '+fmt(pick.t)+' da '+name+(pick.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')),list=el('div','','steps');
-  list.append(...all.slice(i).map(row));if(i===all.length-1)list.append(el('p','Questa corsa termina qui.'));
-  box.replaceChildren(head,list);
-  // le fermate già passate stanno sopra, nell'ordine del viaggio
-  if(i>0){const d=el('details','','before');d.append(el('summary','Fermate precedenti ('+i+')'),...all.slice(0,i).map(row));list.before(d)}
+  const svg=mk('svg',{class:g.lanes>3?'thin':'',viewBox:'0 0 '+w+' '+y,width:w,height:y,role:'img','aria-label':'Schema delle fermate: '+g.rows.map((x,i)=>(trip?fmt(trip[i].t)+' ':'')+x.split('\t')[0]).join(', ')});
+  for(const k of[...g.links].sort((a,b)=>b.lane-a.lane)){
+    const x1=X(g.lane.get(k.a)),x2=X(g.lane.get(k.b)),xm=X(k.lane),y1=Y[g.row.get(k.a)],y2=Y[g.row.get(k.b)];
+    // le curve cominciano un po' sotto il trattino e finiscono un po' sopra, per non coprirlo
+    const o=x1===xm?0:6,q=x2===xm?0:6,a=y1+o,z=y2-q,r=Math.min(12,(z-a)/2);
+    svg.append(mk('path',{d:`M${x1} ${y1}V${a}`+(o?`C${x1} ${a+r} ${xm} ${a} ${xm} ${a+r}`:'')+`V${q?z-r:z}`+(q?`C${xm} ${z} ${x2} ${z-r} ${x2} ${z}V${y2}`:'')},k.lane?tint(k.lane).trim():'trunk'));
+  }
+  g.rows.forEach((x,i)=>{
+    const{lines,strong,on}=text[i],l=g.lane.get(x),gone=i<mine?' gone':'';
+    if(l<g.lanes-1&&g.lanes>1)svg.append(mk('line',{x1:X(l)+(on?14:Math.min(15,gap+2)),x2:start-6,y1:Y[i],y2:Y[i]},'lead'));
+    if(on){ // la fermata scelta è un piccolo autobus visto di fronte
+      const b=mk('g',{transform:`translate(${X(l)-11} ${Y[i]-11})`},'bus'+tint(l));
+      b.append(mk('rect',{x:0,y:0,width:22,height:22,rx:6},'box'),mk('path',{d:'M7 4.5h8a2 2 0 0 1 2 2v9a1 1 0 0 1-1 1v1.5h-2v-1.5h-6v1.5h-2v-1.5a1 1 0 0 1-1-1v-9a2 2 0 0 1 2-2z'},'body'),mk('rect',{x:6.7,y:7,width:8.6,height:4.6,rx:.8},'glass'),mk('circle',{cx:7.7,cy:14,r:1.1},'glass'),mk('circle',{cx:14.3,cy:14,r:1.1},'glass'));
+      svg.append(b);
+    }else { // trattino verso il nome; ai capolinea attraversa la linea
+      const end=g.ends.has(x),k=Math.min(11,gap-3);svg.append(mk('line',{x1:X(l)-(end?Math.min(9,k):0),x2:X(l)+(end?Math.min(9,k):k),y1:Y[i],y2:Y[i]},'tick'+tint(l)));
+    }
+    const t=mk('text',{x:left,y:Y[i]-(lines.length-1)*9.5+5},(strong?'strong':'')+gone);
+    lines.forEach((s,j)=>{const p=mk('tspan',{x:left,dy:j?19:0});p.textContent=s;t.append(p)});svg.append(t);
+    if(trip){const h=mk('text',{x:start,y:Y[i]+5},'time'+gone);h.textContent=fmt(trip[i].t);svg.append(h)}
+  });
+  $('schemebox').firstElementChild.textContent=run?'Percorso della corsa':'Tutte le fermate della linea';
+  if(run){
+    const k=endOf(set,run.end),all=el('button','Tutta la linea'),back=el('button','Agli orari'),bar=el('div','','two');
+    all.onclick=()=>{pick=null;drawScheme();$('schemebox').scrollIntoView({block:'start'})};
+    back.onclick=()=>$('next').previousElementSibling.scrollIntoView({behavior:'smooth',block:'start'});
+    bar.append(all,back);
+    box.replaceChildren(el('p',trip?'Corsa delle '+fmt(run.t)+' da '+name+(run.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')+(mine===trip.length-1?' · termina qui':''):'Per questa linea il percorso della corsa non è disponibile.'),bar,svg);
+    return;
+  }
+  const branch=g.lanes>1;
+  box.replaceChildren(el('p','L’autobus segna la fermata scelta.'+(branch?' La linea verde a sinistra è il percorso principale; le altre linee accanto sono le fermate che fanno solo alcune corse.':'')+(g.lanes>2?' I colori servono solo a seguirle meglio.':'')+(g.lost?' Alcune corse fanno le fermate in un ordine diverso.':'')),svg,el('p','È uno schema, non una mappa: ci sono solo le fermate scritte nel PDF degli orari.'));
 }
+$('schemebox').ontoggle=drawScheme;addEventListener('resize',drawScheme);
 for(const id of['next','all'])$(id).onclick=e=>{
   const b=e.target.closest('[data-trip]');if(!b)return;
   const x=current().stops.find(x=>x.name===$('stop').value).times[+b.dataset.trip];
-  pick={key:pickKey(),trip:x.trip,t:x.t,s:x.s,end:x.end};drawRoute();$('route').scrollIntoView({behavior:'smooth',block:'start'});
+  pick={key:pickKey(),trip:x.trip,t:x.t,s:x.s,end:x.end};$('schemebox').open=true;drawScheme();$('schemebox').scrollIntoView({behavior:'smooth',block:'start'});
 };
-$('close').onclick=()=>{pick=null;drawRoute()};
 function stops(want){openStops(false);openDays(false);fill($('stop'),current().stops.map(x=>x.name),want??$('stop').value);show()}
 function days(want){const l=setsOf($('line').value,$('set').value).map(x=>x.day);fill($('day'),l,l.includes(want)?want:shownDay(l,$('line').value))}
 // una direzione può avere più capolinea: si scrivono tutti (vedi lib.js); cambia il nome mostrato, non quello salvato nei preferiti
@@ -313,7 +350,7 @@ $('gx').onclick=()=>$('guide').close();
 function tab(t){
   document.body.dataset.tab=t;if(t==='ed')$('ed').open=true;
   for(const b of document.querySelectorAll('nav button'))b.toggleAttribute('aria-current',b.dataset.t===t);
-  scrollTo(0,0);
+  scrollTo(0,0);if($('line').value)drawScheme();
 }
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>tab(b.dataset.t);
 

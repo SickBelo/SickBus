@@ -70,6 +70,61 @@ function lastTowns(sets){
   const extra=[...new Set(trips.map(t=>t[t.length-1]))].filter(x=>x&&x!==names[0]).map(x=>({x,end:n(t=>t[t.length-1]===x),pass:n(t=>{const i=t.lastIndexOf(x);return i>=0&&i<t.length-1})}));
   return names.concat(extra.filter(e=>e.end>=trips.length*.15&&e.pass<e.end*.2).sort((a,b)=>b.end-a.end).slice(0,2).map(e=>e.x));
 }
+// nome della fermata senza il numero del passaggio
+const base=x=>x.replace(/\t\d+$/,'').replace(/ \(\d° passaggio\)$/,'');
+// Schema della linea: tutte le fermate di una direzione in tutti i giorni, con i rami
+function lineGraph(sets){
+  // percorsi diversi e quante corse li fanno; se una corsa passa due volte dalla stessa fermata sono due punti
+  const paths=new Map,next=new Map,count=new Map;
+  for(const s of sets)if(s.cols)for(const t of s.trips.values()){
+    const n={},p=t.map(x=>{const i=n[x.name]=(n[x.name]||0)+1;return i>1?x.name+'\t'+i:x.name}),k=p.join('\n'),e=paths.get(k)||{p,n:0};
+    e.n++;paths.set(k,e);for(const x of p)count.set(x,(count.get(x)||0)+1);
+  }
+  const reach=(a,b,skip)=>{const seen=new Set([a]),st=[a];while(st.length){const x=st.pop();for(const y of next.get(x)||[]){if(skip&&x===a&&y===b)continue;if(y===b)return true;if(!seen.has(y)){seen.add(y);st.push(y)}}}return false};
+  // ordine diverso davvero: due fermate, toccate una volta sola, che in un'altra corsa sono al contrario
+  const pairs=new Set;let lost=false,clash=false;
+  for(const{p}of paths.values()){
+    const n={},b=p.map(base);for(const x of b)n[x]=(n[x]||0)+1;const one=b.filter(x=>n[x]===1);
+    one.forEach((x,i)=>{for(const y of one.slice(i+1)){if(pairs.has(y+'\n'+x))lost=true;pairs.add(x+'\n'+y)}});
+  }
+  // si parte dai percorsi più lunghi e più frequenti; un ordine contrario a quello già scritto non entra nel disegno
+  for(const{p}of[...paths.values()].sort((a,b)=>b.p.length*b.n-a.p.length*a.n)){
+    // stessa fermata, altro passaggio: se l'ordine non torna con il primo si prova con il secondo, e viceversa
+    p.forEach((x,i)=>{
+      if(!i||!next.has(x)||!reach(x,p[i-1]))return;
+      const y=[...next.keys()].find(y=>y!==x&&base(y)===base(x)&&!p.includes(y)&&!(next.has(p[i-1])&&reach(y,p[i-1]))&&!(next.has(p[i+1])&&reach(p[i+1],y)));if(y)p[i]=y});
+    for(const x of p)if(!next.has(x))next.set(x,new Set);
+    for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];if(next.get(a).has(b))continue;if(reach(b,a))clash=true;else next.get(a).add(b)}
+  }
+  // una corsa che salta delle fermate non è un ramo
+  for(const[a,s]of next)for(const b of[...s])if(reach(a,b,true))s.delete(b);
+  const prev=new Map([...next.keys()].map(x=>[x,[]]));for(const[a,s]of next)for(const b of s)prev.get(b).push(a);
+  // percorso principale: quello con più passaggi
+  const best=new Map,score=x=>{if(!best.has(x)){let m=0,to;for(const y of next.get(x)){const v=score(y);if(v>m){m=v;to=y}}best.set(x,{v:m+count.get(x),to})}return best.get(x).v};
+  let at;for(const x of next.keys())if(at===undefined||score(x)>score(at))at=x;
+  const main=[];while(at!==undefined){main.push(at);at=best.get(at).to}
+  // ordine delle righe: i rami che si uniscono stanno prima del punto di incontro, quelli che finiscono altrove subito dopo il bivio
+  const rows=[],done=new Set,isMain=new Set(main),joins=x=>[...next.get(x)].some(y=>isMain.has(y)||joins(y));
+  const put=x=>{if(done.has(x))return;for(const y of prev.get(x))put(y);if(done.has(x))return;done.add(x);rows.push(x);for(const y of next.get(x))if(!isMain.has(y)&&!joins(y))put(y)};
+  main.forEach(put);[...next.keys()].forEach(put);
+  // corsie: la 0 è il percorso principale, ogni ramo prende la prima libera
+  const row=new Map(rows.map((x,i)=>[x,i])),lane=new Map(main.map(x=>[x,0])),busy=[],links=[],used=new Set;
+  const link=(a,b,l)=>{used.add(a+'\n'+b);links.push({a,b,lane:l})};
+  main.slice(1).forEach((x,i)=>link(main[i],x,0));
+  const free=(from,to)=>{for(let l=1;;l++){busy[l]??=[];if(!busy[l].some(([a,b])=>from<b&&to>a)){busy[l].push([from,to]);return l}}};
+  for(const a of rows){
+    const go=(start,path)=>{ // segue il ramo finché incontra una fermata già disegnata
+      let x=path[path.length-1];
+      while(!lane.has(x)){const y=[...next.get(x)].find(y=>!used.has(x+'\n'+y)&&!path.includes(y));if(y===undefined)break;path.push(y);x=y}
+      const l=free(row.get(start??path[0])-(start===undefined?.5:0),row.get(x)+(lane.has(x)?0:.5));
+      for(const n of path)if(!lane.has(n))lane.set(n,l);
+      (start===undefined?path:[start,...path]).reduce((p,n)=>(link(p,n,l),n));
+    };
+    if(!lane.has(a))go(undefined,[a]);
+    for(const b of next.get(a))if(!used.has(a+'\n'+b))go(a,[b]);
+  }
+  return{rows,row,lane,links,lost:lost&&clash,lanes:Math.max(...links.map(x=>x.lane),0)+1,ends:new Set(rows.filter(x=>!next.get(x).size||!prev.get(x).length))};
+}
 // divide il testo nei blocchi delle linee, per sostituirne una senza toccare le altre
 const blocks=text=>new Map(text.split(/^(?=##(?!#))/m).filter(b=>b.trim()).map(b=>{const m=b.match(/^##\s*([^|\n]*)/);return[m?m[1].trim():'e-BRT',(m?'':'## e-BRT\n')+b.trim()]}));
 const joinBlocks=m=>[...m].sort((a,b)=>(b[0]==='e-BRT')-(a[0]==='e-BRT')||a[0].localeCompare(b[0],'it',{numeric:true})).map(x=>x[1]).join('\n\n');
