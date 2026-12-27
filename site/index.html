@@ -38,7 +38,7 @@ input[type=search]{font:inherit;width:100%;border-radius:10px;border:2px solid v
 .droplist{position:relative;max-height:min(320px,50vh);overflow-y:auto;margin-top:6px;border:1px solid var(--line);border-radius:10px}.droplist button{margin:0;padding:12px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}.droplist button[aria-pressed=true]{background:var(--acc);color:var(--card);font-weight:600}.drop:disabled{color:var(--ink);opacity:1;cursor:default}.droplist p{padding:12px;margin:0}
 #next .next:first-child{border:2px solid var(--acc);border-radius:12px;padding:12px}#next .next:first-child b{font-size:2.6rem}
 details.flat{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0 0;margin-top:14px}
-#intro{font-size:.9rem}dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(360px,calc(100% - 32px))}dialog::backdrop{background:#0008}dialog h2{margin:0 0 8px}dialog div{display:flex;gap:10px;margin-top:10px}dialog button{padding:14px}a{color:var(--acc)}#pdf{position:absolute;width:1px;height:1px;opacity:0}.big{background:var(--acc);color:var(--card);font-weight:600;font-size:1.05rem;text-align:center;border-radius:12px;padding:16px;margin:12px 0;cursor:pointer}#pdf:focus-visible+#msg{outline:2px solid var(--acc)}.mine{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.mine span{flex:1}.mine small{display:block;color:var(--mut)}.mine button{width:48px;flex:none;margin:0}#lines h3{font-size:.85rem;color:var(--mut);margin:14px 0 2px}#empty h2{margin-top:4px}
+#intro{font-size:.9rem}#legal p{font-size:.9rem;margin:10px 0}dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(360px,calc(100% - 32px))}dialog::backdrop{background:#0008}dialog h2{margin:0 0 8px}dialog div{display:flex;gap:10px;margin-top:10px}dialog button{padding:14px}a{color:var(--acc)}#pdf{position:absolute;width:1px;height:1px;opacity:0}.big{background:var(--acc);color:var(--card);font-weight:600;font-size:1.05rem;text-align:center;border-radius:12px;padding:16px;margin:12px 0;cursor:pointer}#pdf:focus-visible+#msg{outline:2px solid var(--acc)}.mine{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.mine span{flex:1}.mine small{display:block;color:var(--mut)}.mine button{width:48px;flex:none;margin:0}#lines h3{font-size:.85rem;color:var(--mut);margin:14px 0 2px}#empty h2{margin-top:4px}
 
 #body.away{display:none}.fav .favgo{display:flex;gap:12px;align-items:center}.favgo b{font-size:1.6rem;font-variant-numeric:tabular-nums}.favgo small{display:block;color:var(--mut)}
 
@@ -90,6 +90,14 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 <label for="src">Puoi anche copiare questo testo in un file TXT e ricaricarlo con «Aggiungi linee». <code>## linea</code> apre una linea, <code># direzione | giorno</code> un orario, poi una riga per fermata.</label>
 <textarea id="src"></textarea>
 <button class="main" id="save">Salva</button>
+</details>
+<details class="flat" id="legal"><summary>Informazioni legali</summary>
+<p>Sick Bus è un’applicazione indipendente e non ufficiale, non affiliata né approvata dalle aziende di trasporto pubblico citate.</p>
+<p>Gli orari vengono letti dai PDF pubblicati dalle aziende, che carichi tu. La lettura è automatica e può contenere errori.</p>
+<p>I PDF vengono elaborati sul tuo dispositivo. Sick Bus non li raccoglie e non li distribuisce ad altri utenti.</p>
+<p>Il sito è ospitato su GitHub Pages: GitHub può registrare l’indirizzo IP di chi lo visita, per motivi di sicurezza.</p>
+<p>I nomi delle aziende e gli eventuali marchi appartengono ai rispettivi titolari e sono usati solo per identificare i servizi di trasporto e la provenienza delle informazioni.</p>
+<p>Per verificare che gli orari siano esatti e aggiornati, fai sempre riferimento alle pubblicazioni ufficiali delle aziende.</p>
 </details>
 </section>
 <dialog id="guide" aria-label="Come funziona Sick Bus">
