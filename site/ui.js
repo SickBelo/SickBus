@@ -195,9 +195,14 @@ for(const id of['next','all'])$(id).onclick=e=>{
 $('close').onclick=()=>{pick=null;drawRoute()};
 function stops(want){openStops(false);openDays(false);fill($('stop'),current().stops.map(x=>x.name),want??$('stop').value);show()}
 function days(want){const l=setsOf($('line').value,$('set').value).map(x=>x.day);fill($('day'),l,l.includes(want)?want:shownDay(l,$('line').value))}
-// solo per ATB, che nel PDF scrive i due capolinea; cambia il nome mostrato, non quello salvato nei preferiti
-// nella B di Arriva metà delle corse per Zogno prosegue fino a Bergamo: si scrivono tutti e due
-const dirName=(line,d)=>operator(line)==='ATB'?dirLabel(setsOf(line,d)):line==='Arriva B'&&/^Verso ZOGNO\b/.test(d)&&setsOf(line,d).some(x=>[...x.trips.values()].some(t=>/^BERGAMO\b/.test(t[t.length-1].name)))?'Verso ZOGNO o BERGAMO':d;
+// una direzione può avere più capolinea: si scrivono tutti (vedi lib.js); cambia il nome mostrato, non quello salvato nei preferiti
+const dirName=(line,d)=>operator(line)==='ATB'?dirLabel(setsOf(line,d)):provinceLabel(line,d);
+function provinceLabel(line,d){
+  const l=ends=>'Verso '+ends.slice(0,-1).join(', ')+' o '+ends[ends.length-1],ends=lastTowns(setsOf(line,d));
+  if(ends.length<2)return d;
+  // due direzioni con gli stessi paesi sembrerebbero uguali: allora resta il nome intero
+  return uniq(setsOf(line).map(x=>x.dir)).some(o=>o!==d&&lastTowns(setsOf(line,o)).join()===ends.join())?d:l(ends);
+}
 function dirs(want){const l=$('line').value;fill($('set'),uniq(setsOf(l).map(x=>x.dir)),want,d=>dirName(l,d))}
 // L'app parte vuota: le linee arrivano solo dai PDF caricati, e restano su questo dispositivo
 const own=()=>blocks(get(KEY+'-own')||'');

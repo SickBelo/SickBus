@@ -61,6 +61,15 @@ function dirLabel(sets){
   const short=names.length>2?names.map(x=>x.replace(/ (?:fermata |fr\. ?)\d+\w*$/,'')):names;
   return'Verso '+short.slice(0,-1).join(', ')+' o '+short[short.length-1];
 }
+// linee di provincia: i paesi dove finiscono le corse di una direzione, per primo quello del suo nome
+// (la A10 verso Ponte S.Pietro prosegue spesso fino a Bergamo); non contano le fermate di passaggio e i giri di poche corse
+const townOf=n=>{const w=[];for(const x of n.split(' ')){if(/[a-zà-ù]/.test(x)||/^[-(]/.test(x))break;w.push(x.replace(/,.*$/,''));if(/,/.test(x))break}return w.join(' ')};
+function lastTowns(sets){
+  const main=sets[0].dir.replace(/^Verso /,'').replace(/ \((?:andata|ritorno|da .*)\)$/,''),names=[townOf(main)],trips=sets.flatMap(x=>x.cols?[...x.trips.values()].map(t=>t.map(q=>townOf(q.name))):[]),n=f=>trips.filter(f).length;
+  if(!names[0])return names;
+  const extra=[...new Set(trips.map(t=>t[t.length-1]))].filter(x=>x&&x!==names[0]).map(x=>({x,end:n(t=>t[t.length-1]===x),pass:n(t=>{const i=t.lastIndexOf(x);return i>=0&&i<t.length-1})}));
+  return names.concat(extra.filter(e=>e.end>=trips.length*.15&&e.pass<e.end*.2).sort((a,b)=>b.end-a.end).slice(0,2).map(e=>e.x));
+}
 // divide il testo nei blocchi delle linee, per sostituirne una senza toccare le altre
 const blocks=text=>new Map(text.split(/^(?=##(?!#))/m).filter(b=>b.trim()).map(b=>{const m=b.match(/^##\s*([^|\n]*)/);return[m?m[1].trim():'e-BRT',(m?'':'## e-BRT\n')+b.trim()]}));
 const joinBlocks=m=>[...m].sort((a,b)=>(b[0]==='e-BRT')-(a[0]==='e-BRT')||a[0].localeCompare(b[0],'it',{numeric:true})).map(x=>x[1]).join('\n\n');
