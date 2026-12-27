@@ -173,12 +173,12 @@ let pick=null;
 const pickKey=()=>[$('line').value,$('set').value,$('day').value,$('stop').value].join('|');
 // ogni corsia accanto alla principale ha il suo colore, scelto perché si distingua anche con il daltonismo
 const tint=l=>l?' side l'+((l-1)%6+1):'';
-// Filtro dello schema: i percorsi si dividono per capolinea; "on" vuoto vuol dire tutti
-let only={key:'',on:new Set};
+// Filtro dello schema: i percorsi si dividono per capolinea; "on" vuoto vuol dire tutti, "more" mostra anche i capolinea con poche corse
+let only={key:'',on:new Set,more:false};
 function routeGroups(sets){
   const trips=sets.flatMap(x=>x.cols?[...x.trips.values()]:[]),by=f=>{const m=new Map;for(const t of trips){const k=base(f(t).name);m.set(k,[...(m.get(k)||[]),t])}return[...m].sort((a,b)=>b[1].length-a[1].length)};
-  const ends=by(t=>t[t.length-1]),start=ends.length<2,all=start?by(t=>t[0]):ends,big=all.length>7?all.slice(0,6):all,rest=all.slice(big.length);
-  return{start,list:[...big.map(([n,t])=>({id:n,name:n,trips:t})),...(rest.length?[{id:'\n',name:'Altri '+rest.length+' capolinea',trips:rest.flatMap(x=>x[1])}]:[])]};
+  const ends=by(t=>t[t.length-1]),start=ends.length<2;
+  return{start,list:(start?by(t=>t[0]):ends).map(([name,trips])=>({name,trips}))};
 }
 const graphOf=trips=>lineGraph([{cols:true,trips:new Map(trips.map((t,i)=>[i,t]))}]);
 const pen=document.createElement('canvas').getContext('2d');
@@ -186,10 +186,10 @@ function drawScheme(){
   const line=$('line').value,dir=$('set').value,box=$('scheme'),name=$('stop').value,w=Math.floor(box.clientWidth);
   if(!$('schemebox').open||!w)return;
   // toccando un orario lo schema mostra solo quella corsa, con i suoi orari
-  const run=pick&&pick.key===pickKey()?pick:null,sig=[line,dir,name,w,run?pick.key+pick.trip+'/'+pick.t:'',...only.key===line+'|'+dir?only.on:[]].join('|');if(box.dataset.sig===sig)return;box.dataset.sig=sig;
-  if(only.key!==line+'|'+dir)only={key:line+'|'+dir,on:new Set};
+  const run=pick&&pick.key===pickKey()?pick:null,sig=[line,dir,name,w,run?pick.key+pick.trip+'/'+pick.t:'',...only.key===line+'|'+dir?[only.more,...only.on]:[]].join('|');if(box.dataset.sig===sig)return;box.dataset.sig=sig;
+  if(only.key!==line+'|'+dir)only={key:line+'|'+dir,on:new Set,more:false};
   const set=current(),trip=run&&set.cols?set.trips.get(run.trip):null,full=trip?null:lineGraph(setsOf(line,dir)),groups=full&&full.lanes>2?routeGroups(setsOf(line,dir)):null;
-  const g=trip?graphOf([trip]):only.on.size&&groups?graphOf(groups.list.filter(x=>only.on.has(x.id)).flatMap(x=>x.trips)):full,mine=trip?trip.findIndex(x=>x.name===name&&x.t===run.t):-1;
+  const g=trip?graphOf([trip]):only.on.size&&groups?graphOf(groups.list.filter(x=>only.on.has(x.name)).flatMap(x=>x.trips)):full,mine=trip?trip.findIndex(x=>x.name===name&&x.t===run.t):-1;
   if(!g.rows.length){box.replaceChildren(el('p','Per questa linea lo schema non è disponibile.'));return}
   const NS='http://www.w3.org/2000/svg',mk=(tag,at,cls)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(cls)e.setAttribute('class',cls);return e};
   const gap=Math.min(20,w*.3/g.lanes),X=l=>12+l*gap,start=X(g.lanes-1)+20,left=start+(trip?52:0),font=getComputedStyle(document.body).fontFamily;
@@ -235,7 +235,11 @@ function drawScheme(){
   if(groups&&groups.list.length>1){
     const tap=(id,name,on,f)=>{const b=el('button','','pill'+(id===null?'':tint(g.lane.get(id)||0)));b.dataset.id=id;if(g.lane.has(id)&&(on||!only.on.size))b.append(el('i',''));b.append(name);b.setAttribute('aria-pressed',on);
       b.onclick=()=>{f();drawScheme();[...box.querySelectorAll('.pill')].find(x=>x.dataset.id===String(id))?.focus({preventScroll:true})};return b};
-    const bar=el('div','','pills');bar.append(tap(null,'Tutti',!only.on.size,()=>only.on.clear()),...groups.list.map(x=>tap(x.id,x.name,only.on.has(x.id),()=>{if(!only.on.delete(x.id))only.on.add(x.id)})));
+    const few=groups.list.length>7?groups.list.slice(0,6):groups.list,show=only.more?groups.list:groups.list.filter(x=>few.includes(x)||only.on.has(x.name)),bar=el('div','','pills');bar.append(tap(null,'Tutti',!only.on.size,()=>only.on.clear()),...show.map(x=>tap(x.name,x.name,only.on.has(x.name),()=>{if(!only.on.delete(x.name))only.on.add(x.name)})));
+    if(few.length<groups.list.length&&(only.more||show.length<groups.list.length)){
+      const b=tap('\n',only.more?'Mostra meno ▴':'Altri '+(groups.list.length-show.length)+' con poche corse ▾',false,()=>{only.more=!only.more});
+      b.removeAttribute('aria-pressed');b.setAttribute('aria-expanded',only.more);bar.append(b);
+    }
     chips.push(el('p',(groups.start?'Tocca da dove parte la corsa':'Tocca dove finisce la corsa')+' per vedere solo quel percorso. Puoi sceglierne più di uno.'),bar);
   }
   const seen=g.rows.some(x=>x.split('\t')[0]===name);
