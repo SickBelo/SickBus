@@ -240,10 +240,12 @@ function drawScheme(){
       const b=tap('\n',only.more?'Mostra meno ▴':tot-show.length===1?'1 altro capolinea ▾':'Altri '+(tot-show.length)+' capolinea ▾',false,()=>{only.more=!only.more});
       b.removeAttribute('aria-pressed');b.setAttribute('aria-expanded',only.more);bar.append(b);
     }
-    chips.push(el('p',(groups.start?'Tocca da dove parte la corsa':'Tocca dove finisce la corsa')+' per vedere solo quel percorso. Puoi sceglierne più di uno.'),bar);
+    chips.push(el('p','Tocca '+(groups.start?'una partenza':'un capolinea')+' per vedere solo quel percorso.'),bar);
   }
   const seen=g.rows.some(x=>x.split('\t')[0]===name);
-  box.replaceChildren(...chips,el('p',(seen?'L’autobus segna la fermata scelta.':'La fermata scelta non è su questo percorso.')+(branch?' La linea verde a sinistra è il percorso principale; le altre linee accanto sono le fermate che fanno solo alcune corse.':'')+(g.lanes>2?' I colori servono solo a seguirle meglio.':'')+(g.lost?' Alcune corse fanno le fermate in un ordine diverso.':'')),svg,el('p','È uno schema, non una mappa: ci sono solo le fermate scritte nel PDF degli orari.'));
+  // sopra solo quello che serve subito, la spiegazione sta sotto lo schema
+  if(!seen)chips.push(el('p','La fermata scelta non è su questo percorso.'));
+  box.replaceChildren(...chips,svg,el('p',(seen?'L’autobus segna la fermata scelta.':'')+(branch?' La linea verde a sinistra è il percorso principale; le altre linee accanto sono le fermate che fanno solo alcune corse.':'')+(g.lanes>2?' I colori servono solo a seguirle meglio.':'')+(g.lost?' Alcune corse fanno le fermate in un ordine diverso.':'')+' È uno schema, non una mappa: ci sono solo le fermate scritte nel PDF degli orari.'));
 }
 $('schemebox').ontoggle=drawScheme;addEventListener('resize',drawScheme);
 for(const id of['next','all'])$(id).onclick=e=>{
