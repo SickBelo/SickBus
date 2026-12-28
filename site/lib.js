@@ -7,9 +7,14 @@
    Nome fermata 06:00 06:30S 07:00a      S = solo nei giorni di scuola
    Se la riga ## finisce con "| corse", gli orari sono in colonna: ogni colonna è una corsa, "·" è una colonna vuota
    e "·3" tre colonne vuote di fila. Così si può seguire una corsa da una fermata all'altra */
-// Linee lette male fino alla versione 28: quelle lette bene hanno «| 2» nel titolo.
-// Arriva: coincidenze dentro le corse, corse dirette tagliate, note di un'altra riga; ATB 1 e 26: corse di certi giorni segnate come «solo scuola»
-const REREAD=new Set(['1','26',...['B','B00a','B00b','B00e','B10a','C','C40a','C40bcd','D','E20a','E20b','E20d','S','S40a','S40b','S40c','S50bce','S60a','S60b','S60c','S60d','S70a'].map(x=>'Arriva '+x)]);
+const MONTHS=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+// "valido dal 14 settembre 2026 all’8 giugno 2027": davanti a 8 e 11 ci vuole l'apostrofo
+const span=(a,b)=>{const at=(w,d)=>/^(8|11) /.test(d)?w+'l’'+d:w+' '+d;return'valido '+at('dal',a)+' '+at('al',b)};
+const dayMonth=(d,m,y)=>+d+' '+MONTHS[m-1]+' '+y;
+// Linee lette male fino alla versione 28 (le SAI fino alla 29): quelle lette bene hanno «| 2» nel titolo.
+// Arriva: coincidenze dentro le corse, corse dirette tagliate, note di un'altra riga; ATB 1 e 26: corse di certi giorni segnate come «solo scuola»;
+// SAI: corse di agosto segnate come sospese
+const REREAD=new Set(['1','26',...['B','B00a','B00b','B00e','B10a','C','C40a','C40bcd','D','E20a','E20b','E20d','S','S40a','S40b','S40c','S50bce','S60a','S60b','S60c','S60d','S70a'].map(x=>'Arriva '+x),'SAI Q','SAI T','SAI T30']);
 function parse(text){
   const sets=[];let set,line='e-BRT',info='',cols=false,stale=false;
   for(const raw of text.split('\n')){
@@ -323,7 +328,7 @@ function columnRows(items,cols,left,right,top,bottom){
   });
   // fermate rientrate con davanti la sigla di un'altra linea, che passa di lì: «S30d CENE Centro» è una fermata vera
   const via=/^[A-Z]\d{0,2}[a-z]?\s+(?=[A-Z]{3})/;
-  return rows.filter(q=>flush(q)||other.has(q)||via.test(q.name)).map(q=>({name:(flush(q)?q.name:q.name.replace(via,'')).replace(/\s*\[[^\]]*\]/g,'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').trim().replace(/\([^)]*$/,'$&)'),
+  return rows.filter(q=>flush(q)||other.has(q)||via.test(q.name)).map(q=>({name:(flush(q)?q.name:q.name.replace(via,'')).replace(/\s*\[[^\]]*\]/g,'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').replace(/\s+Arr:\s*$/,'').trim().replace(/\([^)]*$/,'$&)'),
     cells:at(q).filter(t=>t.f!==other.get(q)).flatMap(t=>{const c=nearest(cols,t.c,max);return c?[{x:c.x,t:t.s.replace('*',''),s:false,days:c.days,wd:c.wd,note:[c.note,t.s.endsWith('*')&&mark].filter(Boolean).join('; ')}]:[]})})).filter(q=>q.cells.length);
 }
 const weekdays=d=>{const w=[...d].filter(x=>x<'6').sort().join('');return w==='12345'?'':w};
@@ -439,12 +444,12 @@ function provinceBlocks(pages,fileName,created){
   }
   const text=all.map(i=>i.s).join('\n'),m=(created||'').match(/(\d{4})(\d\d)(\d\d)/);
   let from='',v=text.match(/in vigore dal (\d+ \S+ \d{4}) al (\d+) (\S+ \d{4})/i);
-  if(v)from='valido dal '+v[1].toLowerCase()+' al '+v[2]+' '+v[3].toLowerCase();
-  else if(v=text.match(/from (\d\d\/\d\d\/\d{4})[\s\S]*?to (\d\d\/\d\d\/\d{4})/i))from='valido dal '+v[1]+' al '+v[2];
-  if(/sospeso il 25 dicembre/i.test(text))from+=(from?', ':'')+'sospesa il 25 dicembre';
+  if(v)from=span(v[1].toLowerCase(),v[2]+' '+v[3].toLowerCase());
+  else if(v=text.match(/from (\d\d)\/(\d\d)\/(\d{4})[\s\S]*?to (\d\d)\/(\d\d)\/(\d{4})/i))from=span(dayMonth(...v.slice(1,4)),dayMonth(...v.slice(4,7)));
+  if(/sospeso il 25 dicembre/i.test(text))from+=(from?', ':'')+'servizio sospeso il 25 dicembre';
   return[...new Set(tables.map(t=>t.line))].map(line=>{
     const list=tables.filter(t=>t.line===line);setSections(list);
-    const d=from.match(/dal (\d\d)\/(\d\d)\/(\d{4})/),pdf=m?m.slice(1).join('-'):d?d[3]+'-'+d[2]+'-'+d[1]:'';
+    const pdf=m?m.slice(1).join('-'):v&&v.length>5?v[3]+'-'+v[2]+'-'+v[1]:'';
     return{line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse'+(REREAD.has(line)?' | 2':'')+'\n'+mergeSeasons(tablesToText(list))};
   });
 }
@@ -477,7 +482,7 @@ function tebBlocks(pages,created){
       return[cell(x,d)]})})).filter(r=>r.cells.length)});
   }
   const text=pages.flat().map(i=>i.s).join(' ').replace(/\s+/g,' '),v=text.match(/in vigore dal (\d+) ([a-z]+) (20\d\d)/i),m=(created||'').match(/(\d{4})(\d\d)(\d\d)/),pdf=m?m.slice(1).join('-'):'';
-  const from=(v?'in vigore dal '+v[1]+' '+v[2].toLowerCase()+' '+v[3]:'')+(/25 dicembre( 20\d\d)? ?: ?servizio sospeso/i.test(text)?(v?', ':'')+'sospesa il 25 dicembre':'');
+  const from=(v?'in vigore dal '+v[1]+' '+v[2].toLowerCase()+' '+v[3]:'')+(/25 dicembre( 20\d\d)? ?: ?servizio sospeso/i.test(text)?(v?', ':'')+'servizio sospeso il 25 dicembre':'');
   return[...new Set(tables.map(t=>t.line))].map(line=>({line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse\n'+mergeSeasons(tablesToText(tables.filter(t=>t.line===line)))}));
 }
 /* ---- Addabus: un PDF per ogni periodo (feriale, sabato, scolastico o no), con il giorno scritto sopra la tabella ---- */
@@ -526,10 +531,10 @@ function addabusBlocks(pages,created){
     // un periodo mai visto: meglio niente che orari nel giorno sbagliato
     if(!day||!title)return[];
     line=code.s;
-    const v=p.map(i=>i.s.match(/^dal (\d\d)-(\d\d)-(\d{4})/i)).find(Boolean),a=p.map(i=>i.s.match(/^al (\d\d)-(\d\d)-(\d{4})/i)).find(Boolean),word=m=>+m[1]+' '+MONTHS[m[2]-1]+' '+m[3];
+    const v=p.map(i=>i.s.match(/^dal (\d\d)-(\d\d)-(\d{4})/i)).find(Boolean),a=p.map(i=>i.s.match(/^al (\d\d)-(\d\d)-(\d{4})/i)).find(Boolean);
     // l'orario di agosto vale solo in quel mese: non è quello di tutte le vacanze
-    if(v&&v[2]==='08')return[];
-    if(v&&a)from='valido dal '+word(v)+' al '+word(a);
+    if(v&&v[2]==='08')throw Error('vale solo in agosto, e l’app non sa ancora usare un orario di un mese solo.');
+    if(v&&a)from=span(dayMonth(...v.slice(1)),dayMonth(...a.slice(1)));
     const times=p.filter(i=>i.y<head.y&&TIME.test(i.s)),left=Math.min(...times.map(i=>i.x)),cols=[],rows=[];
     for(const t of times)if(!cols.some(c=>Math.abs(c-t.x)<4))cols.push(t.x);
     for(const t of[...times].sort((a,b)=>b.y-a.y))if(!rows.some(r=>Math.abs(r.y-t.y)<3))rows.push({y:t.y});
@@ -543,6 +548,9 @@ function addabusBlocks(pages,created){
 }
 /* ---- SAI Treviglio: una pagina ruotata con più tabelle, sopra ogni colonna i giorni (S6, NS5, F6, SSab...) ---- */
 const SAI_DAYS=/^(NS|S|F) ?([56]|SAB)$/i;
+// una sigla può arrivare spezzata ("A" e "GO"): si riuniscono i pezzi attaccati sulla stessa riga
+const glued=list=>list.sort((a,b)=>Math.abs(a.y-b.y)<1?a.x-b.x:b.y-a.y).reduce((out,i)=>{
+  const p=out[out.length-1];if(p&&Math.abs(p.y-i.y)<1&&Math.abs(i.x-p.x-p.w)<p.h*.12)out[out.length-1]={...p,s:p.s+i.s,w:i.x+i.w-p.x};else out.push(i);return out},[]);
 function saiBlocks(pages,created){
   const tables=[];let line='';
   // il foglio è disegnato in verticale: si gira, e restano segnate come ruotate le scritte in piedi
@@ -569,7 +577,7 @@ function saiBlocks(pages,created){
     return n.replace(/^[\s:=]+/,'').replace(/[{}|@#]/g,'').replace(/\s+/g,' ').trim()};
   for(const h of heads){
     const cols=h.cols,gap=cols.length>1?Math.min(...cols.slice(1).map((c,i)=>c.c-cols[i].c)):40,notes=new Map(cols.map(c=>[c,[]]));
-    const over=all.filter(i=>i.y>h.y+4&&i.y<h.y+16&&i.x>h.x+h.w),labels=all.some(i=>/^note di corsa/i.test(i.s)&&i.y>h.y&&i.y<h.y+16&&Math.abs(i.x-h.x)<60);
+    const over=glued(all.filter(i=>i.y>h.y+4&&i.y<h.y+16&&i.x>h.x+h.w)),labels=all.some(i=>/^note di corsa/i.test(i.s)&&i.y>h.y&&i.y<h.y+16&&Math.abs(i.x-h.x)<60);
     for(const i of over){const c=nearest(cols,i.x+i.w/2,gap*.6);if(c)notes.get(c).push(...i.s.split(/\s*-\s*/).filter(Boolean))}
     for(const c of cols){
       const s=c.code[1].toUpperCase(),d=c.code[2].toUpperCase(),n=notes.get(c);
@@ -593,9 +601,8 @@ function saiBlocks(pages,created){
   }
   tables.sort((a,b)=>a.at-b.at);
   const v=all.map(i=>i.s.match(/in vigore dal (\d+) ([a-z]+) (20\d\d)/i)).find(Boolean),from=v?'in vigore dal '+v[1]+' '+v[2].toLowerCase()+' '+v[3]:'',m=(created||'').match(/(\d{4})(\d\d)(\d\d)/),pdf=m?m.slice(1).join('-'):'';
-  return tables.length?[{line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse\n'+mergeSeasons(tablesToText(tables))}]:[];
+  return tables.length?[{line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse'+(REREAD.has(line)?' | 2':'')+'\n'+mergeSeasons(tablesToText(tables))}]:[];
 }
-const MONTHS=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 function pdfInfo(pages,fileName,created){
   let line='',from='',best=0,m;
   if(/e-?brt/i.test(fileName))line='e-BRT';
@@ -609,7 +616,7 @@ function pdfInfo(pages,fileName,created){
   }
   if(!line&&pages[0]){const n=pages[0].filter(i=>/^\d{1,3}[A-Z]?$/.test(i.s.trim())).sort((a,b)=>b.h-a.h)[0];if(n)line=n.s.trim()}
   m=(created||'').match(/(\d{4})(\d\d)(\d\d)/);
-  return{line:line||fileName.replace(/\.pdf$/i,'').replace(/[|#_-]+/g,' ').replace(/\s+/g,' ').trim().replace(/^./,c=>c.toUpperCase()),from:from||(m?'PDF del '+ +m[3]+' '+MONTHS[m[2]-1]+' '+m[1]:''),pdf:m?m.slice(1).join('-'):''};
+  return{line:line||fileName.replace(/( ?\(\d+\))?\.pdf$/i,'').replace(/[|#_-]+/g,' ').replace(/\s+/g,' ').trim().replace(/^./,c=>c.toUpperCase()),from:from||(m?'PDF del '+ +m[3]+' '+MONTHS[m[2]-1]+' '+m[1]:''),pdf:m?m.slice(1).join('-'):''};
 }
 // un PDF può contenere più linee: un blocco per ognuna
 function pagesToBlocks(pages,fileName,created){

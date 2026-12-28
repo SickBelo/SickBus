@@ -15,13 +15,13 @@ select,textarea,button{font:inherit;width:100%;border-radius:10px;border:1px sol
 textarea{min-height:200px;font:16px ui-monospace,monospace}
 button{margin-top:8px;cursor:pointer}button.main{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
 summary{cursor:pointer;font-weight:600}
-nav{display:flex;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:1}nav button{margin:0;padding:8px 4px;line-height:1.25}nav button[aria-current]{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
+nav{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:1}nav button{width:auto;flex:1 1 0;margin:0;padding:8px 4px;line-height:1.25}nav button[aria-current]{background:var(--acc);border-color:var(--acc);color:var(--card);font-weight:600}
 body:not([data-tab=orari]) #view,body:not([data-tab=orari]) #empty,body:not([data-tab=fav]) #favbox,body:not([data-tab=ed]) #ed{display:none}
 .fav{display:flex;gap:6px}.fav button:first-child{flex:1;text-align:left}.fav button:last-child{width:48px}
 h2{font-size:1.1rem;margin:18px 0 4px;padding-bottom:4px;border-bottom:2px solid var(--acc)}
 .next{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line)}
 .next b{font-size:1.7rem;font-variant-numeric:tabular-nums}
-#all{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px;font-variant-numeric:tabular-nums;text-align:center}
+#all{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(2.85em,(100% - 25px)/5),1fr));gap:6px;margin-top:8px;font-variant-numeric:tabular-nums;text-align:center}
 #all .past{opacity:.4}#all sup{font-size:.65em;color:var(--mut)}#legend,#info{font-size:.85rem}#legend{margin-top:10px}
 .where{text-align:right}.where small{display:block;color:var(--mut)}#lines .fav{align-items:center;border-bottom:1px solid var(--line);padding:4px 0}#lines p{flex:1}.fav button:last-child{flex:none}#msg p{margin:8px 0}
 button.next{margin:0;padding:8px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:left}#all button{margin:0;padding:8px 0;border:0;background:none}#hint{font-size:.85rem}
@@ -40,7 +40,7 @@ input[type=search]{font:inherit;width:100%;border-radius:10px;border:2px solid v
 details.flat{background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0 0;margin-top:14px}
 #intro{font-size:.9rem}#legal p{font-size:.9rem;margin:10px 0}dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(360px,calc(100% - 32px))}dialog::backdrop{background:#0008}dialog h2{margin:0 0 8px}dialog div{display:flex;gap:10px;margin-top:10px}dialog button{padding:14px}a{color:var(--acc)}#pdf{position:absolute;width:1px;height:1px;opacity:0}.big{background:var(--acc);color:var(--card);font-weight:600;font-size:1.05rem;text-align:center;border-radius:12px;padding:16px;margin:12px 0;cursor:pointer}#pdf:focus-visible+#msg{outline:2px solid var(--acc)}.mine{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0}.mine span{flex:1}.mine small{display:block;color:var(--mut)}.mine button{width:48px;flex:none;margin:0}#lines h3{font-size:.85rem;color:var(--mut);margin:14px 0 2px}#empty h2{margin-top:4px}
 
-#body.away{display:none}.fav .favgo{display:flex;gap:12px;align-items:center}.favgo b{font-size:1.6rem;font-variant-numeric:tabular-nums}.favgo small{display:block;color:var(--mut)}
+#body.away{display:none}.fav .favgo{min-width:0;display:flex;gap:12px;align-items:center}.favgo b{font-size:1.6rem;font-variant-numeric:tabular-nums}.next,.fav .favgo{flex-wrap:wrap}.favgo b{flex:none}.favgo span,.where{flex:1 1 5em;min-width:0;overflow-wrap:anywhere}.favgo small{display:block;color:var(--mut)}
 
 #guide{padding:0;width:min(440px,calc(100% - 24px))}#guide article{padding:18px 18px 0;min-height:min(390px,60vh)}#guide article p{margin:8px 0;color:var(--ink)}#guide small{color:var(--mut)}#guide h2{border:0;padding:0;margin:4px 0 8px;font-size:1.25rem;outline:none}#guide div.bar{margin:0;padding:12px 18px 18px}#guide .bar button{margin:0}#guide .bar button:disabled{visibility:hidden}#guide .top{margin:0;padding:12px 18px 0;justify-content:space-between;align-items:center;color:var(--mut);font-size:.9rem}#guide .top button{width:44px;margin:0;padding:8px}
 #guide .demo{display:block;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:12px}#guide .demo .fake{display:block;background:var(--acc);color:var(--card);font-weight:600;text-align:center;border-radius:10px;padding:12px}#guide .demo .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}#guide .demo .row:last-child{border:0}.demo .row span{color:var(--mut);text-align:right}.demo sup{font-size:.7em;color:var(--mut)}
@@ -49,7 +49,7 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 <h1>Sick Bus</h1>
 <p id="intro">Orari <strong>programmati</strong> di ATB, TEB, Arriva, Locatelli, SAI e Addabus: non mostra ritardi né corse saltate. App non ufficiale, confronta le corse importanti con gli orari dell’azienda.</p>
 <nav><button data-t="orari">Orari</button><button data-t="fav">★ Preferiti</button><button data-t="ed">Impostazioni e guida</button></nav>
-<section id="favbox"><p id="nofav">Nessun preferito: nella scheda Orari tocca “☆ Aggiungi ai preferiti”.</p><div id="favs"></div></section>
+<section id="favbox"><p id="nofav">Nessun preferito: nella scheda Orari tocca «☆ Aggiungi ai preferiti».</p><div id="favs"></div></section>
 <section id="view" hidden>
 <button id="pick" aria-expanded="false"><b id="pickname">Scegli la linea</b><span>Cambia linea ▾</span></button>
 <div id="picker" hidden><input id="q" type="search" placeholder="Cerca linea, paese o fermata" aria-label="Cerca linea, paese o fermata" autocomplete="off"><div id="results"></div></div>
@@ -132,8 +132,8 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 <article hidden><h2 tabindex="-1">Leggi gli orari</h2>
 <p>In alto ci sono le <strong>prossime corse</strong>. <strong>Tocca un orario</strong> per vedere nello schema tutte le fermate di quella corsa.</p>
 <p>Sotto trovi <strong>tutti gli orari della giornata</strong>. Le lettere piccole vogliono dire:</p>
-<div class="demo"><span class="row"><b>06:30<sup>T</sup></b><span>termina alla tua fermata</span></span><span class="row"><b>06:30<sup>a</sup></b><span>termina in un altro posto</span></span><span class="row"><b>07:10<sup>S</sup></b><span>solo nei giorni di scuola</span></span></div>
-<p><small>Il posto preciso è scritto sotto gli orari.</small></p></article>
+<div class="demo"><span class="row"><b>06:30<sup>T</sup></b><span>termina alla tua fermata</span></span><span class="row"><b>06:30<sup>a</sup></b><span>termina altrove o ha una nota</span></span><span class="row"><b>07:10<sup>S</sup></b><span>solo nei giorni di scuola</span></span></div>
+<p><small>Che cosa vuol dire ogni lettera è scritto sotto gli orari.</small></p></article>
 <article hidden><h2 tabindex="-1">Tienila a portata di mano</h2>
 <p><strong>☆ Aggiungi ai preferiti</strong> salva la fermata: la ritrovi nella scheda Preferiti con la prossima corsa.</p>
 <p><strong>Gli orari non si aggiornano da soli.</strong> Quando l’azienda li cambia, scarica il PDF nuovo e caricalo: sostituisce quello vecchio.</p></article>

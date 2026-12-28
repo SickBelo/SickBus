@@ -7,7 +7,7 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text
 const setsOf=(line,dir)=>data.filter(x=>x.line===line&&(dir===undefined||x.dir===dir));
 const current=()=>setsOf($('line').value,$('set').value).find(x=>x.day===$('day').value);
 // linee di altre aziende: il nome comincia già con l'azienda
-const lineName=l=>/^(Arriva|Locatelli|SAI) |^[A-Z]?[a-z]{3}/.test(l)?l:'Linea '+l;
+const lineName=l=>/^(Arriva|Locatelli|SAI) |^[A-Z]?[a-z]{3}/.test(l)?l.replace(/ via [a-z]/,c=>' via '+c[5].toUpperCase()):'Linea '+l;
 // di notte, fino alle 3, vale ancora la giornata di ieri finché la linea ha altre corse; poi comincia quella nuova
 const nightLeft=line=>{const d=new Date,m=d.getHours()*60+d.getMinutes()+1440;return setsOf(line).some(x=>x.stops.some(y=>y.times.some(z=>z.t>=m)))};
 const today=line=>{const d=new Date;if(d.getHours()<3&&nightLeft(line))d.setDate(d.getDate()-1);return d};
@@ -25,9 +25,13 @@ const holiday=d=>{
 const festive=days=>days.find(x=>/domenica|festiv/i.test(x));
 // Locatelli: "servizio sospeso nei giorni 25/12, 01/01, 01/05" (il 25 dicembre vale come un festivo, vedi sotto)
 const suspendedToday=line=>{const d=today(line),md=(d.getMonth()+1)*100+d.getDate();return operator(line)==='Locatelli'&&(md===101||md===501)};
+// ATB «Mercato via Spino» (MK sul sito): il PDF dice da lunedì a venerdì, il sito «solo il lunedì (compresi i festivi)»
+const marketOnly=line=>/^mercato\b.*\bspino\b/i.test(line);
+const dayName=(line,day)=>marketOnly(line)?'Solo il lunedì, anche se è festa':day;
 // giorno di oggi nel PDF, oppure undefined se oggi la linea non è prevista
 function todayDay(days,line){
   const d=today(line);if(suspendedToday(line))return;
+  if(marketOnly(line))return d.getDay()===1?days[0]:undefined;
   if(holiday(d)||d.getDay()===0)return festive(days);
   const closed=schoolClosed(line),skip=closed?/\(giorni di scuola\)|^luned.*venerd[^(]* scolastico$/i:/\(vacanze scolastiche\)/,find=re=>days.find(x=>re.test(x)&&!skip.test(x));
   // SAI dal 23 dicembre al 6 gennaio fa tutti i giorni feriali l'orario del sabato non scolastico (avviso dell'1/12/2026)
@@ -83,7 +87,7 @@ function openPicker(open){
   if(open){$('q').value='';drawResults()}
 }
 function take(line,stop){
-  $('line').value=line;pick=null;openPicker(false);$('pickname').textContent=lineName(line);
+  $('line').value=line;pick=null;openPicker(false);$('pickname').textContent=lineName(line).replace('-','‑');
   choose(line,undefined,undefined,stop);
 }
 const plus=()=>{const b=el('button','+ Aggiungi linee da PDF');b.onclick=()=>$('pdf').click();return b};
@@ -121,7 +125,7 @@ function openStops(open){
 // la fermata cercata può esserci solo in altri giorni o nell'altra direzione
 function noStop(hit){
   const has=l=>l.some(x=>x.stops.some(y=>hit(y.name))),line=$('line').value,dir=$('set').value;
-  return has(setsOf(line,dir))?'Nell’orario «'+$('day').value+'» nessuna corsa ferma qui. Prova a cambiare «Quando parti?».':has(setsOf(line))?'Questa fermata è in un’altra direzione. Prova a cambiare «Dove vai?».':'Nessuna fermata con questo nome su questa linea.';
+  return has(setsOf(line,dir))?'Nell’orario «'+dayName(line,$('day').value)+'» nessuna corsa ferma qui. Prova a cambiare «Quando parti?».':has(setsOf(line))?'Questa fermata è in un’altra direzione. Prova a cambiare «Dove vai?».':'Nessuna fermata con questo nome su questa linea.';
 }
 function drawStops(){
   const q=words($('sq').value),hit=n=>{const w=words(n).join(' ');return q.every(x=>w.includes(x))},found=[...$('stop').options].map(o=>o.value).filter(hit);
@@ -141,7 +145,7 @@ function openDays(open){
   $('daylist').hidden=!open;$('daypick').setAttribute('aria-expanded',open);if(!open)return;
   const all=[...$('day').options].map(o=>o.value),now=todayDay(all,$('line').value);
   $('daylist').replaceChildren(...all.map(d=>{
-    const b=el('button',d+(d===now?' (oggi)':''));b.setAttribute('aria-pressed',d===$('day').value);
+    const b=el('button',dayName($('line').value,d)+(d===now?' (oggi)':''));b.setAttribute('aria-pressed',d===$('day').value);
     b.onclick=()=>{$('day').value=d;$('day').onchange();$('daypick').focus({preventScroll:true})};return b}));
 }
 $('daypick').onclick=()=>{const open=$('daylist').hidden;openStops(false);openDays(open)};
@@ -165,9 +169,9 @@ function show(){
   const up=st.times.filter(x=>x.t>=now&&(set.day!==day||runsToday(set,x))).slice(0,3);
   $('stale').hidden=!set.stale&&(!STALE[set.line]||!setsOf(set.line).some(s=>s.stops.some(x=>STALE[set.line].test(x.name))));
   $('info').textContent=lineName(set.line)+(set.info?' · '+set.info:'');
-  $('next').replaceChildren(...(off&&!noNotice(set.line)?[el('p',(operator(set.line)==='Addabus'?'Attenzione: il PDF caricato non ha corse per oggi.':'Attenzione: oggi non è previsto servizio.')+' Queste sono le corse dell’orario «'+set.day+'».')]:[]),...(up.length?up.map(x=>{
+  $('next').replaceChildren(...(off&&!noNotice(set.line)?[el('p',(operator(set.line)==='Addabus'?'Attenzione: il PDF caricato non ha corse per oggi.':'Attenzione: oggi non è previsto servizio.')+' Queste sono le corse dell’orario «'+dayName(set.line,set.day)+'».')]:[]),...(up.length?up.map(x=>{
     const r=el('button','','next'),w=el('span','','where'),d=x.t-now,k=endOf(set,x.end),e=x.end?k.name:main;
-    if(set.day===day)w.append(el('span',d===0?'adesso':d<60?'tra '+d+' min':'tra '+Math.floor(d/60)+' h '+d%60+' min'));w.append(el('small',(here(x)?'termina qui':e?'fino a '+e:'')+(x.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')));
+    if(set.day===day)w.append(el('span',d===0?'adesso':d<60?'tra '+d+' min':'tra '+Math.floor(d/60)+' h'+(d%60?' '+d%60+' min':'')));w.append(el('small',(here(x)?'termina qui':e?'fino a '+e:'')+(x.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')));
     r.dataset.trip=st.times.indexOf(x);r.append(el('b',fmt(x.t)),w);return r}):[el('p','Nessun’altra corsa più tardi in questo orario.')]));
   $('all').replaceChildren(...st.times.map(x=>{const s=el('button',fmt(x.t),set.day===day&&x.t<now?'past':'');s.dataset.trip=st.times.indexOf(x);if(mark(x))s.append(el('sup',mark(x)));return s}));
   const codes=uniq(st.times.filter(x=>x.end&&mark(x).endsWith(x.end)).map(x=>x.end)).sort();
@@ -177,7 +181,7 @@ function show(){
   $('star').textContent=on?'★ Togli dai preferiti':'☆ Aggiungi ai preferiti';
   if(pick&&pick.key!==pickKey())pick=null;
   drawFavs();drawDirs();drawScheme();
-  $('pickname').textContent=lineName(set.line);$('stopname').textContent=st.name;$('dayname').textContent=set.day;
+  $('pickname').textContent=lineName(set.line).replace('-','‑');$('stopname').textContent=st.name;$('dayname').textContent=dayName(set.line,set.day);
   const one=$('day').options.length<2;$('daypick').disabled=one;$('daypick').lastElementChild.hidden=one;
   $('daysum').textContent='Quando parti?'+(set.day===day?' (oggi)':day?' (non è oggi)':'');
   put(KEY+'-sel',JSON.stringify([set.dir,st.name,set.line]));
@@ -212,7 +216,7 @@ function drawScheme(){
   for(const[i,x]of g.rows.entries()){
     const on=trip?i===mine:x.split('\t')[0]===name,strong=on||g.ends.has(x),lines=[''];pen.font=(strong?'700 ':'')+'15px '+font;
     // si va a capo dopo uno spazio, una virgola, una barra o un trattino
-    for(const t of(x.split('\t')[0]+(x.includes('\t')?' ('+x.split('\t')[1]+'° passaggio)':'')).match(/[^ ,/-]*(?:[ ,/-]+|$)/g)){const s=lines[lines.length-1];if(s&&pen.measureText((s+t).trim()).width>w-left-4)lines.push(t);else lines[lines.length-1]=s+t}
+    for(const t of(x.split('\t')[0]+(x.includes('\t')?' ('+x.split('\t')[1]+'° passaggio)':'')).match(/[^ ,/-]*(?:[ ,/-]+|$)/g).flatMap(t=>pen.measureText(t.trim()).width>w-left-4?t.match(/[^.]+\.*|\.+/g):t)){const s=lines[lines.length-1];if(s&&pen.measureText((s+t).trim()).width>w-left-4)lines.push(t);else lines[lines.length-1]=s+t}
     const h=14+lines.length*19;Y.push(y+h/2);text.push({lines,strong,on});y+=h;
   }
   const svg=mk('svg',{class:g.lanes>3?'thin':'',viewBox:'0 0 '+w+' '+y,width:w,height:y,role:'img','aria-label':'Schema delle fermate: '+g.rows.map((x,i)=>(trip?fmt(trip[i].t)+' ':'')+x.split('\t')[0]).join(', ')});
@@ -354,7 +358,7 @@ $('pdf').onchange=async()=>{
       for(const b of found){
         $('msg').append(el('p',report(b,addLine(b))));good++;
       }
-    }catch(e){p.textContent='Non riesco a leggere '+f.name+': '+e.message}
+    }catch(e){p.textContent='Non riesco a leggere '+f.name+': '+({InvalidPDFException:'non è un PDF, oppure è rovinato. Prova a scaricarlo di nuovo dal sito dell’azienda.',PasswordException:'è protetto da una password.'}[e.name]||e.message)}
   }
   if(good){const go=el('button','Vedi gli orari','main');go.onclick=()=>tab('orari');$('msg').append(el('p','Confronta un paio di corse con il PDF.'),go)}
   $('pdf').value='';
