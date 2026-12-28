@@ -395,6 +395,15 @@ function tab(t){
   for(const b of document.querySelectorAll('nav button'))b.toggleAttribute('aria-current',b.dataset.t===t);
   scrollTo(0,0);if($('line').value)drawScheme();
 }
+let copied;
+$('copy').onclick=async()=>{
+  let ok=true;
+  try{await navigator.clipboard.writeText('https://sickbelo.github.io/SickBus/')}
+  // se il telefono non lo permette, si copia, o almeno si seleziona, il testo sullo schermo
+  catch{getSelection().selectAllChildren($('site'));ok=document.execCommand('copy')}
+  $('copy').textContent=ok?'Copiato ✓':'Non copiato';
+  clearTimeout(copied);copied=setTimeout(()=>$('copy').textContent='Copia',2500);
+};
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>tab(b.dataset.t);
 
 $('src').value=get(KEY+'-own')||'';load();drawLines();

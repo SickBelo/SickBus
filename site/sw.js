@@ -1,5 +1,5 @@
 // Prima la rete (così l'app è sempre l'ultima); senza rete, o con poco segnale, la copia salvata
-const CACHE='sickbus-30';
+const CACHE='sickbus-31';
 const SHELL=['./','index.html','lib.js','ui.js','manifest.webmanifest','icon-192.png','icon-512.png','vendor/pdf.min.js','vendor/pdf.worker.min.js'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(CACHE);await c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})));
