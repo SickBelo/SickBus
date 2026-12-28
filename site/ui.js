@@ -144,7 +144,7 @@ function drawDirs(){
     const b=el('button',dirName($('line').value,d));b.setAttribute('aria-pressed',d===$('set').value);
     b.onclick=()=>{$('set').value=d;$('set').onchange()};return b}):[]));
 }
-// PDF letti prima della versione 28: dentro la linea C c'erano corse della BS1, dentro la BS2 anche i treni
+// PDF letti prima della versione 28: dentro la linea C c'erano corse della BS1, dentro la BS2 anche i treni (le altre linee: REREAD in lib.js)
 const STALE={'Arriva C':/^EDOLO/,'Arriva BS2':/^BRESCIA/};
 $('stale').querySelector('button').onclick=()=>$('pdf').click();
 function show(){
@@ -153,7 +153,7 @@ function show(){
   const here=x=>{const t=set.cols&&set.trips.get(x.trip);return(t?t[t.length-1].name:x.end?endOf(set,x.end).name:main)===st.name};
   const mark=x=>{const k=endOf(set,x.end),h=here(x);return(x.s?'S':'')+(h?'T':'')+(x.end&&(!h&&k.name!==main||k.only||k.note)?x.end:'')};
   const up=st.times.filter(x=>x.t>=now&&(set.day!==day||runsToday(set,x))).slice(0,3);
-  $('stale').hidden=!STALE[set.line]||!setsOf(set.line).some(s=>s.stops.some(x=>STALE[set.line].test(x.name)));
+  $('stale').hidden=!set.stale&&(!STALE[set.line]||!setsOf(set.line).some(s=>s.stops.some(x=>STALE[set.line].test(x.name))));
   $('info').textContent=lineName(set.line)+(set.info?' · '+set.info:'');
   $('next').replaceChildren(...(off&&!noNotice()?[el('p',(operator(set.line)==='Addabus'?'Attenzione: il PDF caricato non ha corse per oggi.':'Attenzione: oggi non è previsto servizio.')+' Queste sono le corse dell’orario «'+set.day+'».')]:[]),...(up.length?up.map(x=>{
     const r=el('button','','next'),w=el('span','','where'),d=x.t-now,k=endOf(set,x.end),e=x.end?k.name:main;

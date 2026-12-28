@@ -7,14 +7,16 @@
    Nome fermata 06:00 06:30S 07:00a      S = solo nei giorni di scuola
    Se la riga ## finisce con "| corse", gli orari sono in colonna: ogni colonna è una corsa, "·" è una colonna vuota
    e "·3" tre colonne vuote di fila. Così si può seguire una corsa da una fermata all'altra */
+// Linee Arriva lette male fino alla versione 28 (coincidenze dentro le corse, o corse dirette tagliate): quelle lette bene hanno «| 2» nel titolo
+const REREAD=new Set(['B00b','B00e','B10a','E20a','E20b','S40b','S40c','S60a','S60b','S60c','S60d','S70a'].map(x=>'Arriva '+x));
 function parse(text){
-  const sets=[];let set,line='e-BRT',info='',cols=false;
+  const sets=[];let set,line='e-BRT',info='',cols=false,stale=false;
   for(const raw of text.split('\n')){
     const row=raw.trim();if(!row)continue;
-    if(row.startsWith('##')){const p=row.slice(2).split('|').map(x=>x.trim());line=p[0]||'Altra linea';info=p[1]||'';cols=p[3]==='corse';set=null;continue}
+    if(row.startsWith('##')){const p=row.slice(2).split('|').map(x=>x.trim());line=p[0]||'Altra linea';info=p[1]||'';cols=p[3]==='corse';stale=REREAD.has(line)&&p[4]!=='2';set=null;continue}
     if(row.startsWith('#')){
       const[dir,day]=row.slice(1).split('|').map(x=>x.trim());
-      set={line,info,dir:dir||'Orario',day:day||'Tutti i giorni',ends:{},stops:new Map,cols,widths:new Set,trips:new Map};sets.push(set);continue;
+      set={line,info,stale,dir:dir||'Orario',day:day||'Tutti i giorni',ends:{},stops:new Map,cols,widths:new Set,trips:new Map};sets.push(set);continue;
     }
     if(!set)continue;
     const end=row.match(/^@([a-z]+)\s+(.+)/);if(end){set.ends[end[1]]=end[2];continue}
@@ -249,16 +251,24 @@ function columnRows(items,cols,left,right,top,bottom){
     const row=rows.find(q=>Math.abs(q.y-n.y)<2);if(row)row.name+=' '+n.s;else rows.push({y:n.y,x:n.x,name:n.s});
   }
   // sotto un titolo «LINEA/LINE …» ci sono coincidenze con altre linee: non fanno parte della corsa.
-  // Di solito sono rientrate; se non lo sono si riconoscono dal carattere degli orari, diverso dal resto della tabella
-  const font=q=>times.find(t=>Math.abs(t.y-q.y)<3)?.f,other=new Set;
+  // Quasi sempre le righe sono rientrate; se non lo sono contano solo se i loro orari hanno un carattere tutto loro (corsivo).
+  // In mezzo può passare anche una corsa vera, scritta con il carattere del resto della tabella: quella resta
   rows.sort((a,b)=>b.y-a.y);
+  const at=q=>times.filter(t=>Math.abs(t.y-q.y)<3),flush=q=>Math.abs(q.x-left)<6,other=new Map;
+  const most=l=>{const n={};for(const t of l)n[t.f]=(n[t.f]||0)+1;return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]};
   rows.forEach((h,i)=>{
-    if(!/^LINEA\s*\/\s*LINE\b/i.test(h.name)||Math.abs(h.x-left)>=6)return;
-    other.add(h);let f;
-    for(const q of rows.slice(i+1)){const g=font(q);if(!g)continue;f??=g;if(g!==f)break;other.add(q)}
+    if(!/^LINE[AE]\s*\/\s*LINES?\b/i.test(h.name))return;
+    const next=rows.slice(i+1).filter(q=>at(q).length);if(!next.length)return;
+    const f=most(at(next[0])),has=next.map(q=>at(q).some(t=>t.f===f));let end=0;
+    if(!flush(next[0])){while(next[end+1]&&!flush(next[end+1]))end++}
+    else{
+      while(has.slice(end+1,end+4).includes(true))end+=1+has.slice(end+1).indexOf(true);
+      if(has.slice(end+1).includes(true)||rows.slice(0,i).some(q=>!other.has(q)&&at(q).some(t=>t.f===f)))return;
+    }
+    for(const q of next.slice(0,end+1))other.set(q,f);
   });
-  return rows.filter(q=>Math.abs(q.x-left)<6&&!other.has(q)).map(q=>({name:q.name.replace(/\s*\[[^\]]*\]/g,'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').trim().replace(/\([^)]*$/,'$&)'),
-    cells:times.filter(t=>Math.abs(t.y-q.y)<3).flatMap(t=>{const c=nearest(cols,t.c,max);return c?[{x:c.x,t:t.s.replace('*',''),s:false,days:c.days,wd:c.wd,note:[c.note,t.s.endsWith('*')&&mark].filter(Boolean).join('; ')}]:[]})})).filter(q=>q.cells.length);
+  return rows.filter(q=>flush(q)||other.has(q)).map(q=>({name:q.name.replace(/\s*\[[^\]]*\]/g,'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').trim().replace(/\([^)]*$/,'$&)'),
+    cells:at(q).filter(t=>t.f!==other.get(q)).flatMap(t=>{const c=nearest(cols,t.c,max);return c?[{x:c.x,t:t.s.replace('*',''),s:false,days:c.days,wd:c.wd,note:[c.note,t.s.endsWith('*')&&mark].filter(Boolean).join('; ')}]:[]})})).filter(q=>q.cells.length);
 }
 const weekdays=d=>{const w=[...d].filter(x=>x<'6').sort().join('');return w==='12345'?'':w};
 function daysOf(season,d){
@@ -348,7 +358,7 @@ function provinceBlocks(pages,fileName,created){
   return[...new Set(tables.map(t=>t.line))].map(line=>{
     const list=tables.filter(t=>t.line===line);setSections(list);
     const d=from.match(/dal (\d\d)\/(\d\d)\/(\d{4})/),pdf=m?m.slice(1).join('-'):d?d[3]+'-'+d[2]+'-'+d[1]:'';
-    return{line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse\n'+mergeSeasons(tablesToText(list))};
+    return{line,from,pdf,text:'## '+line+' | '+from+' | pdf '+pdf+' | corse'+(REREAD.has(line)?' | 2':'')+'\n'+mergeSeasons(tablesToText(list))};
   });
 }
 /* ---- TEB (tram): sopra ogni colonna una sigla dice in quali giorni passa la corsa; righe di treni e autobus sopra e sotto ---- */
