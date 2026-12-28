@@ -8,52 +8,62 @@ const setsOf=(line,dir)=>data.filter(x=>x.line===line&&(dir===undefined||x.dir==
 const current=()=>setsOf($('line').value,$('set').value).find(x=>x.day===$('day').value);
 // linee di altre aziende: il nome comincia già con l'azienda
 const lineName=l=>/^(Arriva|Locatelli|SAI) |^[A-Z]?[a-z]{3}/.test(l)?l:'Linea '+l;
-// la giornata di servizio finisce alle 3 di notte
-const today=()=>{const d=new Date;if(d.getHours()<3)d.setDate(d.getDate()-1);return d};
+// di notte, fino alle 3, vale ancora la giornata di ieri finché la linea ha altre corse; poi comincia quella nuova
+const nightLeft=line=>{const d=new Date,m=d.getHours()*60+d.getMinutes()+1440;return setsOf(line).some(x=>x.stops.some(y=>y.times.some(z=>z.t>=m)))};
+const today=line=>{const d=new Date;if(d.getHours()<3&&nightLeft(line))d.setDate(d.getDate()-1);return d};
 // vacanze scolastiche 2026/27 scritte negli orari di Arriva e Locatelli, oltre a Natale e all'estate
 const CLOSED_DAYS=[[20261207,20261207],[20270208,20270209],[20270325,20270330]];
 const schoolClosed=line=>{
-  const d=today(),md=(d.getMonth()+1)*100+d.getDate(),ymd=d.getFullYear()*10000+md;
+  const d=today(line),md=(d.getMonth()+1)*100+d.getDate(),ymd=d.getFullYear()*10000+md;
   return md>=1223||md<=106||md>=609&&md<=911||CLOSED_DAYS.some(([a,b])=>ymd>=a&&ymd<=b)||ymd===20270331&&/^T\d/.test(line); // la TEB segna vacanza anche il 31 marzo
 };
+// feste nazionali (dal 2026 anche il 4 ottobre), il lunedì di Pasqua e il 26 agosto, patrono di Bergamo
+const holiday=d=>{
+  const y=d.getFullYear(),a=y%19,b=Math.floor(y/100),c=y%100,h=(19*a+b-(b>>2)-Math.floor((b-Math.floor((b+8)/25)+1)/3)+15)%30,l=(32+2*(b%4)+2*(c>>2)-h-c%4)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114,easter=new Date(y,Math.floor(n/31)-1,n%31+2);
+  return[101,106,425,501,602,815,826,1004,1101,1208,1225,1226].includes((d.getMonth()+1)*100+d.getDate())||d.toDateString()===easter.toDateString();
+};
+const festive=days=>days.find(x=>/domenica|festiv/i.test(x));
+// Locatelli: "servizio sospeso nei giorni 25/12, 01/01, 01/05" (il 25 dicembre vale come un festivo, vedi sotto)
+const suspendedToday=line=>{const d=today(line),md=(d.getMonth()+1)*100+d.getDate();return operator(line)==='Locatelli'&&(md===101||md===501)};
 // giorno di oggi nel PDF, oppure undefined se oggi la linea non è prevista
 function todayDay(days,line){
-  const d=today(),md=(d.getMonth()+1)*100+d.getDate(),hol=[101,106,425,501,602,815,826,1101,1208,1225,1226].includes(md)||d.getFullYear()*10000+md===20270329;
-  if(hol||d.getDay()===0)return days.find(x=>/domenica|festiv/i.test(x));
+  const d=today(line);if(suspendedToday(line))return;
+  if(holiday(d)||d.getDay()===0)return festive(days);
   const closed=schoolClosed(line),skip=closed?/\(giorni di scuola\)|^luned.*venerd[^(]* scolastico$/i:/\(vacanze scolastiche\)/,find=re=>days.find(x=>re.test(x)&&!skip.test(x));
+  // SAI dal 23 dicembre al 6 gennaio fa tutti i giorni feriali l'orario del sabato non scolastico (avviso dell'1/12/2026)
+  const md=(d.getMonth()+1)*100+d.getDate();if(operator(line)==='SAI'&&(md>=1223||md<=106))return find(/sabato/i);
   if(d.getDay()===6)return find(/sabato/i)||find(/^feriale/i);
   // ATB nelle vacanze scolastiche: orario del sabato senza le corse per le scuole
   return closed&&find(/feriale non scolastico/i)||find(/luned/i)||find(/^feriale/i)||(closed&&operator(line)==='ATB'?find(/sabato/i):undefined);
 }
 // il 25 dicembre vale come un festivo qualsiasi e senza avviso: lo ha chiesto chi usa l'app
-const noNotice=()=>today().getMonth()===11&&today().getDate()===25;
-// se oggi non c'è servizio si mostra comunque un orario: il primo
-const shownDay=(days,line)=>todayDay(days,line)||days[0];
+const noNotice=line=>{const d=today(line);return d.getMonth()===11&&d.getDate()===25};
+// se oggi non c'è servizio si mostra comunque un orario: il primo, o quello festivo se è una festa
+const shownDay=(days,line)=>todayDay(days,line)||suspendedToday(line)&&festive(days)||days[0];
 // dove finisce una corsa, in quali giorni della settimana circola e la sua nota
-const WEEK=['','lunedì','martedì','mercoledì','giovedì','venerdì'];
+const WEEK=['','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
 const endOf=(set,code)=>{const m=(set.ends[code]||'').match(/^(.*?)(?: \[(\d+)\])?(?: \{(.*)\})?$/);return{name:m[1],wd:m[2]||'',only:m[2]?'solo '+[...m[2]].map(n=>WEEK[n]).join(', '):'',note:m[3]||''}};
 // "SOSPESA dal 23 Dicembre al 5 Gennaio" nella nota: in quei giorni la corsa non c'è
-const suspended=note=>{
+const suspended=(note,line)=>{
   const m=note.match(/sospes[ao] dal (\d+) ([a-z]+) al (\d+) ([a-z]+)/i);if(!m)return false;
-  const n=(d,k)=>(MONTHS.indexOf(k.toLowerCase())+1)*100+ +d,a=n(m[1],m[2]),b=n(m[3],m[4]),t=(today().getMonth()+1)*100+today().getDate();
+  const n=(d,k)=>(MONTHS.indexOf(k.toLowerCase())+1)*100+ +d,a=n(m[1],m[2]),b=n(m[3],m[4]),t=(today(line).getMonth()+1)*100+today(line).getDate();
   return a<=b?t>=a&&t<=b:t>=a||t<=b;
 };
-const runsToday=(set,x)=>{if(x.s&&schoolClosed(set.line))return false;if(!x.end)return true;const k=endOf(set,x.end);return(!k.wd||k.wd.includes(today().getDay()))&&!suspended(k.note)};
+const runsToday=(set,x)=>{if(x.s&&schoolClosed(set.line))return false;if(!x.end)return true;const k=endOf(set,x.end);return(!k.wd||k.wd.includes(today(set.line).getDay()))&&!suspended(k.note,set.line)};
 const uniq=a=>[...new Set(a)];
 const fill=(sel,names,want,label=n=>n)=>{sel.replaceChildren(...names.map(n=>new Option(label(n),n)));sel.value=names.includes(want)?want:names[0]};
 let mem=null;
 const favs=()=>{if(mem)return mem;try{const a=JSON.parse(get(KEY+'-fav'));return mem=Array.isArray(a)?a:[]}catch{return mem=[]}};
 const saveFavs=a=>{mem=a;put(KEY+'-fav',JSON.stringify(a))};
 const same=(a,line,d,s)=>(a[2]||'e-BRT')===line&&a[0]===d&&a[1]===s;
-const clock=()=>{const d=new Date,m=d.getHours()*60+d.getMinutes();return m<180?m+1440:m};
-// dopo mezzanotte: se la notte non ha altre corse, si guarda al mattino
-const nowFor=times=>{const n=clock();return n>=1440&&!times.some(x=>x.t>=n)?n-1440:n};
+// minuti dalla mezzanotte; di notte continuano dopo le 24 finché vale la giornata di ieri
+const nowFor=line=>{const d=new Date,m=d.getHours()*60+d.getMinutes();return m<180&&nightLeft(line)?m+1440:m};
 function drawFavs(){
   const list=favs().flatMap(([dir,name,l])=>{
     const line=l||'e-BRT',sets=setsOf(line,dir);if(!sets.some(x=>x.stops.some(y=>y.name===name)))return[];
-    const names=sets.map(x=>x.day),off=!todayDay(names,line),day=shownDay(names,line),set=sets.find(x=>x.day===day),st=set&&set.stops.find(x=>x.name===name),now=st&&nowFor(st.times),n=st&&st.times.find(x=>x.t>=now&&(off||runsToday(set,x)));
+    const names=sets.map(x=>x.day),off=!todayDay(names,line),day=shownDay(names,line),set=sets.find(x=>x.day===day),st=set&&set.stops.find(x=>x.name===name),now=nowFor(line),n=st&&st.times.find(x=>x.t>=now&&(off||runsToday(set,x)));
     const row=el('div','','fav'),open=el('button','','favgo'),del=el('button','✕'),what=el('span','');
-    what.append(el('strong',lineName(line)+' · '+dir),el('small',name+(n&&n.s?' · solo scuola':'')+(off&&!noNotice()?' · oggi servizio non previsto':'')));
+    what.append(el('strong',lineName(line)+' · '+dir),el('small',name+(n&&n.s?' · solo scuola':'')+(off&&!noNotice(line)?' · oggi servizio non previsto':'')));
     open.append(el('b',n?fmt(n.t):'–'),what);
     open.onclick=()=>{openPicker(false);$('line').value=line;choose(line,dir,undefined,name);tab('orari')};
     del.setAttribute('aria-label','Togli dai preferiti: '+line+' '+name+' '+dir);
@@ -148,18 +158,18 @@ function drawDirs(){
 const STALE={'Arriva C':/^EDOLO/,'Arriva BS2':/^BRESCIA/};
 $('stale').querySelector('button').onclick=()=>$('pdf').click();
 function show(){
-  const set=current(),st=set.stops.find(x=>x.name===$('stop').value),now=nowFor(st.times),day=todayDay(setsOf(set.line,set.dir).map(x=>x.day),set.line),off=!day,main=set.dir.replace(/^Verso /,'').replace(/ \((andata|ritorno)\)$/,'');
+  const set=current(),st=set.stops.find(x=>x.name===$('stop').value),now=nowFor(set.line),day=todayDay(setsOf(set.line,set.dir).map(x=>x.day),set.line),off=!day,main=set.dir.replace(/^Verso /,'').replace(/ \((andata|ritorno)\)$/,'');
   // T = la corsa finisce proprio a questa fermata
   const here=x=>{const t=set.cols&&set.trips.get(x.trip);return(t?t[t.length-1].name:x.end?endOf(set,x.end).name:main)===st.name};
   const mark=x=>{const k=endOf(set,x.end),h=here(x);return(x.s?'S':'')+(h?'T':'')+(x.end&&(!h&&k.name!==main||k.only||k.note)?x.end:'')};
   const up=st.times.filter(x=>x.t>=now&&(set.day!==day||runsToday(set,x))).slice(0,3);
   $('stale').hidden=!set.stale&&(!STALE[set.line]||!setsOf(set.line).some(s=>s.stops.some(x=>STALE[set.line].test(x.name))));
   $('info').textContent=lineName(set.line)+(set.info?' · '+set.info:'');
-  $('next').replaceChildren(...(off&&!noNotice()?[el('p',(operator(set.line)==='Addabus'?'Attenzione: il PDF caricato non ha corse per oggi.':'Attenzione: oggi non è previsto servizio.')+' Queste sono le corse dell’orario «'+set.day+'».')]:[]),...(up.length?up.map(x=>{
+  $('next').replaceChildren(...(off&&!noNotice(set.line)?[el('p',(operator(set.line)==='Addabus'?'Attenzione: il PDF caricato non ha corse per oggi.':'Attenzione: oggi non è previsto servizio.')+' Queste sono le corse dell’orario «'+set.day+'».')]:[]),...(up.length?up.map(x=>{
     const r=el('button','','next'),w=el('span','','where'),d=x.t-now,k=endOf(set,x.end),e=x.end?k.name:main;
-    w.append(el('span',d===0?'adesso':d<60?'tra '+d+' min':'tra '+Math.floor(d/60)+' h '+d%60+' min'),el('small',(here(x)?'termina qui':e?'fino a '+e:'')+(x.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')));
+    if(set.day===day)w.append(el('span',d===0?'adesso':d<60?'tra '+d+' min':'tra '+Math.floor(d/60)+' h '+d%60+' min'));w.append(el('small',(here(x)?'termina qui':e?'fino a '+e:'')+(x.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')));
     r.dataset.trip=st.times.indexOf(x);r.append(el('b',fmt(x.t)),w);return r}):[el('p','Nessun’altra corsa più tardi in questo orario.')]));
-  $('all').replaceChildren(...st.times.map(x=>{const s=el('button',fmt(x.t),x.t<now?'past':'');s.dataset.trip=st.times.indexOf(x);if(mark(x))s.append(el('sup',mark(x)));return s}));
+  $('all').replaceChildren(...st.times.map(x=>{const s=el('button',fmt(x.t),set.day===day&&x.t<now?'past':'');s.dataset.trip=st.times.indexOf(x);if(mark(x))s.append(el('sup',mark(x)));return s}));
   const codes=uniq(st.times.filter(x=>x.end&&mark(x).endsWith(x.end)).map(x=>x.end)).sort();
   $('legend').replaceChildren(...(st.times.some(x=>x.s)?[el('p','S = solo nei giorni di scuola')]:[]),...(st.times.some(here)?[el('p','T = termina qui')]:[]),
     ...codes.map(c=>{const k=endOf(set,c);return el('p',c+' = '+[k.name!==main&&st.times.some(x=>x.end===c&&!here(x))?'termina a '+k.name:'',k.only,k.note].filter(Boolean).join('; '))}));
@@ -261,7 +271,8 @@ for(const id of['next','all'])$(id).onclick=e=>{
   pick={key:pickKey(),trip:x.trip,t:x.t,s:x.s,end:x.end};$('schemebox').open=true;drawScheme();$('schemebox').scrollIntoView({behavior:'smooth',block:'start'});
 };
 function stops(want){openStops(false);openDays(false);fill($('stop'),current().stops.map(x=>x.name),want??$('stop').value);show()}
-function days(want){const l=setsOf($('line').value,$('set').value).map(x=>x.day);fill($('day'),l,l.includes(want)?want:shownDay(l,$('line').value))}
+let dayAt='';
+function days(want){dayAt=today($('line').value).toDateString();const l=setsOf($('line').value,$('set').value).map(x=>x.day);fill($('day'),l,l.includes(want)?want:shownDay(l,$('line').value))}
 // una direzione può avere più capolinea: si scrivono tutti (vedi lib.js); cambia il nome mostrato, non quello salvato nei preferiti
 const dirName=(line,d)=>operator(line)==='ATB'?dirLabel(setsOf(line,d)):provinceLabel(line,d);
 function provinceLabel(line,d){
@@ -273,7 +284,11 @@ function provinceLabel(line,d){
 function dirs(want){const l=$('line').value;fill($('set'),uniq(setsOf(l).map(x=>x.dir)),want,d=>dirName(l,d))}
 // L'app parte vuota: le linee arrivano solo dai PDF caricati, e restano su questo dispositivo
 const own=()=>blocks(get(KEY+'-own')||'');
-const load=()=>{data=parse(get(KEY+'-own')||'')};
+const load=()=>{
+  data=parse(get(KEY+'-own')||'');
+  // un preferito salvato con l'altro nome della stessa fermata (vedi oneName in lib.js) passa al nome che si usa adesso
+  const name=([d,s,l])=>setsOf(l||'e-BRT',d)[0]?.alias?.get(s),old=favs();if(old.some(name))saveFavs(old.map(a=>name(a)?[a[0],name(a),a[2]]:a));
+};
 const allLines=()=>uniq(data.map(x=>x.line));
 const GROUPS=['ATB','TEB','Arriva','Locatelli','SAI','Addabus'];
 const operator=l=>/^Arriva /.test(l)?'Arriva':/^Locatelli /.test(l)?'Locatelli':/^T\d/.test(l)?'TEB':/^SAI /.test(l)?'SAI':/^(R\d|V10a|D18\d)/i.test(l)?'Addabus':'ATB';
@@ -386,6 +401,12 @@ for(const b of document.querySelectorAll('nav button'))b.onclick=()=>tab(b.datas
 
 $('src').value=get(KEY+'-own')||'';load();drawLines();
 const last=json(KEY+'-sel',[]);fillLines(last[2]);choose($('line').value,last[0],undefined,last[1]);drawFavs();
-setInterval(()=>{if($('line').value)show()},15000);
+// l'app può restare aperta per giorni: quando comincia una giornata nuova si torna all'orario di oggi
+function tick(){
+  const line=$('line').value;if(!line)return;
+  if(today(line).toDateString()===dayAt)return show();
+  handDay='';days();stops();
+}
+setInterval(tick,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 tab($('favs').children.length?'fav':'orari');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
