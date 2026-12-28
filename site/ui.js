@@ -173,7 +173,7 @@ let pick=null;
 const pickKey=()=>[$('line').value,$('set').value,$('day').value,$('stop').value].join('|');
 // ogni corsia accanto alla principale ha il suo colore, scelto perché si distingua anche con il daltonismo
 const tint=l=>l?' side l'+((l-1)%6+1):'';
-// Filtro dello schema: i percorsi si dividono per capolinea; "on" vuoto vuol dire tutti, "more" mostra anche i capolinea con poche corse
+// Filtro dello schema: i percorsi si dividono per capolinea; "on" vuoto vuol dire tutti, "more" mostra anche i capolinea meno frequenti
 let only={key:'',on:new Set,more:false};
 function routeGroups(sets){
   const trips=sets.flatMap(x=>x.cols?[...x.trips.values()]:[]),by=f=>{const m=new Map;for(const t of trips){const k=base(f(t).name);m.set(k,[...(m.get(k)||[]),t])}return[...m].sort((a,b)=>b[1].length-a[1].length)};
@@ -235,9 +235,9 @@ function drawScheme(){
   if(groups&&groups.list.length>1){
     const tap=(id,name,on,f)=>{const b=el('button','','pill'+(id===null?'':tint(g.lane.get(id)||0)));b.dataset.id=id;if(g.lane.has(id)&&(on||!only.on.size))b.append(el('i',''));b.append(name);b.setAttribute('aria-pressed',on);
       b.onclick=()=>{f();drawScheme();[...box.querySelectorAll('.pill')].find(x=>x.dataset.id===String(id))?.focus({preventScroll:true})};return b};
-    const few=groups.list.length>7?groups.list.slice(0,6):groups.list,show=only.more?groups.list:groups.list.filter(x=>few.includes(x)||only.on.has(x.name)),bar=el('div','','pills');bar.append(tap(null,'Tutti',!only.on.size,()=>only.on.clear()),...show.map(x=>tap(x.name,x.name,only.on.has(x.name),()=>{if(!only.on.delete(x.name))only.on.add(x.name)})));
-    if(few.length<groups.list.length&&(only.more||show.length<groups.list.length)){
-      const b=tap('\n',only.more?'Mostra meno ▴':'Altri '+(groups.list.length-show.length)+' con poche corse ▾',false,()=>{only.more=!only.more});
+    const tot=groups.list.length,few=tot>4?groups.list.slice(0,tot===5?3:4):groups.list,show=only.more?groups.list:groups.list.filter(x=>few.includes(x)||only.on.has(x.name)),bar=el('div','','pills');bar.append(tap(null,'Tutti',!only.on.size,()=>only.on.clear()),...show.map(x=>tap(x.name,x.name,only.on.has(x.name),()=>{if(!only.on.delete(x.name))only.on.add(x.name)})));
+    if(few.length<tot&&(only.more||show.length<tot)){
+      const b=tap('\n',only.more?'Mostra meno ▴':tot-show.length===1?'1 altro capolinea ▾':'Altri '+(tot-show.length)+' capolinea ▾',false,()=>{only.more=!only.more});
       b.removeAttribute('aria-pressed');b.setAttribute('aria-expanded',only.more);bar.append(b);
     }
     chips.push(el('p',(groups.start?'Tocca da dove parte la corsa':'Tocca dove finisce la corsa')+' per vedere solo quel percorso. Puoi sceglierne più di uno.'),bar);
