@@ -8,7 +8,7 @@
    Se la riga ## finisce con "| corse", gli orari sono in colonna: ogni colonna è una corsa, "·" è una colonna vuota
    e "·3" tre colonne vuote di fila. Così si può seguire una corsa da una fermata all'altra */
 // Linee Arriva lette male fino alla versione 28 (coincidenze dentro le corse, o corse dirette tagliate): quelle lette bene hanno «| 2» nel titolo
-const REREAD=new Set(['B00b','B00e','B10a','E20a','E20b','S40b','S40c','S60a','S60b','S60c','S60d','S70a'].map(x=>'Arriva '+x));
+const REREAD=new Set(['B00b','B00e','B10a','E20a','E20b','S40a','S40b','S40c','S60a','S60b','S60c','S60d','S70a'].map(x=>'Arriva '+x));
 function parse(text){
   const sets=[];let set,line='e-BRT',info='',cols=false,stale=false;
   for(const raw of text.split('\n')){
@@ -267,7 +267,9 @@ function columnRows(items,cols,left,right,top,bottom){
     }
     for(const q of next.slice(0,end+1))other.set(q,f);
   });
-  return rows.filter(q=>flush(q)||other.has(q)).map(q=>({name:q.name.replace(/\s*\[[^\]]*\]/g,'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').trim().replace(/\([^)]*$/,'$&)'),
+  // fermate rientrate con davanti la sigla di un'altra linea, che passa di lì: «S30d CENE Centro» è una fermata vera
+  const via=/^[A-Z]\d{0,2}[a-z]?\s+(?=[A-Z]{3})/;
+  return rows.filter(q=>flush(q)||other.has(q)||via.test(q.name)).map(q=>({name:(flush(q)?q.name:q.name.replace(via,'')).replace(/\s*\[[^\]]*\]/g,'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').trim().replace(/\([^)]*$/,'$&)'),
     cells:at(q).filter(t=>t.f!==other.get(q)).flatMap(t=>{const c=nearest(cols,t.c,max);return c?[{x:c.x,t:t.s.replace('*',''),s:false,days:c.days,wd:c.wd,note:[c.note,t.s.endsWith('*')&&mark].filter(Boolean).join('; ')}]:[]})})).filter(q=>q.cells.length);
 }
 const weekdays=d=>{const w=[...d].filter(x=>x<'6').sort().join('');return w==='12345'?'':w};
