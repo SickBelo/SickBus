@@ -237,7 +237,7 @@ function tablesToText(tables){
 const SCHOOL=' (giorni di scuola)',CLOSED=' (vacanze scolastiche)';
 const DAYS=['Lunedì - Venerdì','Lunedì - Venerdì'+SCHOOL,'Lunedì - Venerdì'+CLOSED,'Sabato','Sabato'+SCHOOL,'Sabato'+CLOSED,'Domenica e Festivi'];
 // divide "08:00 08:30" in due pezzi, ognuno con il suo centro
-const pieces=(items,re)=>items.flatMap(i=>[...i.s.matchAll(re)].map(m=>({s:m[0],y:i.y,c:i.x+i.w*(m.index+m[0].length/2)/i.s.length})));
+const pieces=(items,re)=>items.flatMap(i=>[...i.s.matchAll(re)].map(m=>({s:m[0],y:i.y,f:i.f,c:i.x+i.w*(m.index+m[0].length/2)/i.s.length})));
 const nearest=(cols,c,max)=>{let b=null;for(const q of cols)if(Math.abs(q.c-c)<max&&(!b||Math.abs(q.c-c)<Math.abs(b.c-c)))b=q;return b};
 function columnRows(items,cols,left,right,top,bottom){
   cols.sort((a,b)=>a.c-b.c);
@@ -248,8 +248,16 @@ function columnRows(items,cols,left,right,top,bottom){
   for(const n of band.filter(i=>i.x<first-max&&i.x+i.w/2<first&&/[a-zà-ù]{2}/i.test(i.s)).sort((a,b)=>b.y-a.y||a.x-b.x)){
     const row=rows.find(q=>Math.abs(q.y-n.y)<2);if(row)row.name+=' '+n.s;else rows.push({y:n.y,x:n.x,name:n.s});
   }
-  // le righe rientrate sono coincidenze con altre linee (per esempio la tramvia TEB)
-  return rows.filter(q=>Math.abs(q.x-left)<6).map(q=>({name:q.name.replace(/\s*\[[^\]]*\]/g,'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').trim().replace(/\([^)]*$/,'$&)'),
+  // sotto un titolo «LINEA/LINE …» ci sono coincidenze con altre linee: non fanno parte della corsa.
+  // Di solito sono rientrate; se non lo sono si riconoscono dal carattere degli orari, diverso dal resto della tabella
+  const font=q=>times.find(t=>Math.abs(t.y-q.y)<3)?.f,other=new Set;
+  rows.sort((a,b)=>b.y-a.y);
+  rows.forEach((h,i)=>{
+    if(!/^LINEA\s*\/\s*LINE\b/i.test(h.name)||Math.abs(h.x-left)>=6)return;
+    other.add(h);let f;
+    for(const q of rows.slice(i+1)){const g=font(q);if(!g)continue;f??=g;if(g!==f)break;other.add(q)}
+  });
+  return rows.filter(q=>Math.abs(q.x-left)<6&&!other.has(q)).map(q=>({name:q.name.replace(/\s*\[[^\]]*\]/g,'').replace(/\s*\|\s*/g,' / ').replace(/\s+/g,' ').trim().replace(/\([^)]*$/,'$&)'),
     cells:times.filter(t=>Math.abs(t.y-q.y)<3).flatMap(t=>{const c=nearest(cols,t.c,max);return c?[{x:c.x,t:t.s.replace('*',''),s:false,days:c.days,wd:c.wd,note:[c.note,t.s.endsWith('*')&&mark].filter(Boolean).join('; ')}]:[]})})).filter(q=>q.cells.length);
 }
 const weekdays=d=>{const w=[...d].filter(x=>x<'6').sort().join('');return w==='12345'?'':w};
@@ -533,4 +541,4 @@ function pagesToBlocks(pages,fileName,created){
   return body?[{...info,text:'## '+info.line+' | '+info.from+' | pdf '+info.pdf+' | corse\n'+body}]:[];
 }
 // pezzi di testo di una pagina di pdf.js, con posizione e dimensioni
-const pageItems=content=>content.items.filter(i=>i.str.trim()).map(i=>({s:i.str,x:i.transform[4],y:i.transform[5],w:i.width,rot:Math.abs(i.transform[1])>.1,h:Math.hypot(i.transform[2],i.transform[3])}));
+const pageItems=content=>content.items.filter(i=>i.str.trim()).map(i=>({s:i.str,x:i.transform[4],y:i.transform[5],w:i.width,f:i.fontName,rot:Math.abs(i.transform[1])>.1,h:Math.hypot(i.transform[2],i.transform[3])}));
