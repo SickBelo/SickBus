@@ -245,7 +245,10 @@ function drawScheme(){
   const seen=g.rows.some(x=>x.split('\t')[0]===name);
   // sopra solo quello che serve subito, la spiegazione sta sotto lo schema
   if(!seen)chips.push(el('p','La fermata scelta non è su questo percorso.'));
-  box.replaceChildren(...chips,svg,el('p',(seen?'L’autobus segna la fermata scelta.':'')+(branch?' La linea verde a sinistra è il percorso principale; le altre linee accanto sono le fermate che fanno solo alcune corse.':'')+(g.lanes>2?' I colori servono solo a seguirle meglio.':'')+(g.lost?' Alcune corse fanno le fermate in un ordine diverso.':'')+' È uno schema, non una mappa: ci sono solo le fermate scritte nel PDF degli orari.'));
+  // le parole tra asterischi vanno in grassetto
+  const note=el('p','');
+  for(const[i,t]of((seen?'L’*autobus* segna la fermata scelta. ':'')+(branch?'La *linea verde a sinistra* è il percorso principale; le *altre linee accanto* sono le fermate che fanno *solo alcune corse*. ':'')+(g.lanes>2?'I *colori* servono solo a seguirle meglio. ':'')+(g.lost?'Alcune corse fanno le fermate in un *ordine diverso*. ':'')+'È uno *schema, non una mappa*: ci sono solo le fermate scritte nel PDF degli orari.').split('*').entries())note.append(i%2?el('strong',t):t);
+  box.replaceChildren(...chips,svg,note);
 }
 $('schemebox').ontoggle=drawScheme;addEventListener('resize',drawScheme);
 for(const id of['next','all'])$(id).onclick=e=>{

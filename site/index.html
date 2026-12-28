@@ -44,7 +44,7 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 
 #guide{padding:0;width:min(440px,calc(100% - 24px))}#guide article{padding:18px 18px 0;min-height:min(390px,60vh)}#guide article p{margin:8px 0;color:var(--ink)}#guide small{color:var(--mut)}#guide h2{border:0;padding:0;margin:4px 0 8px;font-size:1.25rem;outline:none}#guide div.bar{margin:0;padding:12px 18px 18px}#guide .bar button{margin:0}#guide .bar button:disabled{visibility:hidden}#guide .top{margin:0;padding:12px 18px 0;justify-content:space-between;align-items:center;color:var(--mut);font-size:.9rem}#guide .top button{width:44px;margin:0;padding:8px}
 #guide .demo{display:block;margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:12px}#guide .demo .fake{display:block;background:var(--acc);color:var(--card);font-weight:600;text-align:center;border-radius:10px;padding:12px}#guide .demo .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}#guide .demo .row:last-child{border:0}.demo .row span{color:var(--mut);text-align:right}.demo sup{font-size:.7em;color:var(--mut)}
-#schemebox,#body h2{scroll-margin-top:84px}#scheme .two{display:flex;gap:8px;margin:0 0 10px}#scheme .pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}#scheme .pill{width:auto;max-width:100%;margin:0;padding:8px 12px;border-radius:20px;font-size:.85rem;text-align:left;background:var(--card);overflow-wrap:anywhere}#scheme .pill[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:600}#scheme .pill[aria-expanded]{color:var(--acc);background:none}#scheme .pill i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--side,var(--acc))}#scheme .gone{opacity:.55}#scheme .time{font-variant-numeric:tabular-nums;font-weight:700}#schemebox{background:var(--bg);border-radius:10px;padding:12px 14px;margin-top:10px}:root{--s1:#1b2f6b;--s2:#aa0909;--s3:#0d59f2;--s4:#cb6b0b;--s5:#631d34;--s6:#808a94}@media (prefers-color-scheme:dark){:root{--s1:#dbe7ff;--s2:#f27f0d;--s3:#0d59f2;--s4:#cb2b0b;--s5:#f2f20d;--s6:#808a94}}#scheme .l1{--side:var(--s1)}#scheme .l2{--side:var(--s2)}#scheme .l3{--side:var(--s3)}#scheme .l4{--side:var(--s4)}#scheme .l5{--side:var(--s5)}#scheme .l6{--side:var(--s6)}#scheme p{font-size:.85rem;margin:8px 0}#scheme svg{display:block;max-width:100%}#scheme path{fill:none;stroke-width:4;stroke:var(--acc)}#scheme path.side{stroke:var(--side)}#scheme .thin path{stroke-width:3}#scheme .tick{stroke:var(--acc);stroke-width:4}#scheme .tick.side{stroke:var(--side)}#scheme .bus{--c:var(--acc)}#scheme .bus.side{--c:var(--side)}#scheme .bus .box{fill:var(--c);stroke:var(--bg);stroke-width:2}#scheme .bus .body{fill:var(--bg);stroke:none}#scheme .bus .glass{fill:var(--c);stroke:none}#scheme .lead{stroke:var(--line);stroke-width:1.5;stroke-dasharray:2 4}#scheme text{fill:var(--ink);font-size:15px}#scheme .strong{font-weight:700}
+#scheme p strong,#hint strong{color:var(--ink)}#schemebox,#body h2{scroll-margin-top:84px}#scheme .two{display:flex;gap:8px;margin:0 0 10px}#scheme .pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}#scheme .pill{width:auto;max-width:100%;margin:0;padding:8px 12px;border-radius:20px;font-size:.85rem;text-align:left;background:var(--card);overflow-wrap:anywhere}#scheme .pill[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);font-weight:600}#scheme .pill[aria-expanded]{color:var(--acc);background:none}#scheme .pill i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:var(--side,var(--acc))}#scheme .gone{opacity:.55}#scheme .time{font-variant-numeric:tabular-nums;font-weight:700}#schemebox{background:var(--bg);border-radius:10px;padding:12px 14px;margin-top:10px}:root{--s1:#1b2f6b;--s2:#aa0909;--s3:#0d59f2;--s4:#cb6b0b;--s5:#631d34;--s6:#808a94}@media (prefers-color-scheme:dark){:root{--s1:#dbe7ff;--s2:#f27f0d;--s3:#0d59f2;--s4:#cb2b0b;--s5:#f2f20d;--s6:#808a94}}#scheme .l1{--side:var(--s1)}#scheme .l2{--side:var(--s2)}#scheme .l3{--side:var(--s3)}#scheme .l4{--side:var(--s4)}#scheme .l5{--side:var(--s5)}#scheme .l6{--side:var(--s6)}#scheme p{font-size:.85rem;margin:8px 0}#scheme svg{display:block;max-width:100%}#scheme path{fill:none;stroke-width:4;stroke:var(--acc)}#scheme path.side{stroke:var(--side)}#scheme .thin path{stroke-width:3}#scheme .tick{stroke:var(--acc);stroke-width:4}#scheme .tick.side{stroke:var(--side)}#scheme .bus{--c:var(--acc)}#scheme .bus.side{--c:var(--side)}#scheme .bus .box{fill:var(--c);stroke:var(--bg);stroke-width:2}#scheme .bus .body{fill:var(--bg);stroke:none}#scheme .bus .glass{fill:var(--c);stroke:none}#scheme .lead{stroke:var(--line);stroke-width:1.5;stroke-dasharray:2 4}#scheme text{fill:var(--ink);font-size:15px}#scheme .strong{font-weight:700}
 </style></head><body>
 <h1>Sick Bus</h1>
 <p id="intro">Orari <strong>programmati</strong> di ATB, TEB, Arriva, Locatelli, SAI e Addabus: non mostra ritardi né corse saltate. App non ufficiale, confronta le corse importanti con gli orari dell’azienda.</p>
@@ -66,7 +66,7 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 <select id="day" hidden></select>
 <h2>Prossime corse</h2>
 <div id="next" aria-live="polite"></div>
-<p id="hint">Tocca un orario per vedere quella corsa nello schema.</p>
+<p id="hint"><strong>Tocca un orario</strong> per vedere quella corsa nello schema.</p>
 <button id="star"></button>
 <h2>Tutti gli orari della giornata</h2>
 <div id="all"></div><div id="legend"></div>
@@ -85,7 +85,7 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 <label for="pdf" class="big">+ Aggiungi linee da PDF</label>
 <input type="file" id="pdf" multiple accept="application/pdf,.pdf,text/plain,.txt">
 <div id="msg" role="status"></div>
-<p>Gli orari restano su questo dispositivo e non si aggiornano da soli: quando un’azienda li cambia, carica il PDF nuovo e sostituisce quello vecchio. PDF di <a href="https://www.atb.bergamo.it/trasporti-pubblici/linee" target="_blank" rel="noopener">ATB</a>, <a href="https://www.teb.bergamo.it/it/fermate" target="_blank" rel="noopener">TEB</a>, <a href="https://bergamo.arriva.it/orari-e-percorsi/" target="_blank" rel="noopener">Arriva</a>, <a href="https://www.autoservizilocatelli.it/it/orari-e-mappa" target="_blank" rel="noopener">Locatelli</a>, <a href="https://www.saiautolinee.it/orari-e-linee" target="_blank" rel="noopener">SAI</a>, <a href="https://addabus.it/linee-e-orari/" target="_blank" rel="noopener">Addabus</a>.</p>
+<p>Gli orari <strong>restano su questo dispositivo</strong> e <strong>non si aggiornano da soli</strong>: quando un’azienda li cambia, carica il PDF nuovo e sostituisce quello vecchio. PDF di <a href="https://www.atb.bergamo.it/trasporti-pubblici/linee" target="_blank" rel="noopener">ATB</a>, <a href="https://www.teb.bergamo.it/it/fermate" target="_blank" rel="noopener">TEB</a>, <a href="https://bergamo.arriva.it/orari-e-percorsi/" target="_blank" rel="noopener">Arriva</a>, <a href="https://www.autoservizilocatelli.it/it/orari-e-mappa" target="_blank" rel="noopener">Locatelli</a>, <a href="https://www.saiautolinee.it/orari-e-linee" target="_blank" rel="noopener">SAI</a>, <a href="https://addabus.it/linee-e-orari/" target="_blank" rel="noopener">Addabus</a>.</p>
 <div id="mine"><h2>Le tue linee</h2><div id="lines"></div></div>
 <details class="flat"><summary>Correggi il testo degli orari</summary>
 <label for="src">Puoi anche copiare questo testo in un file TXT e ricaricarlo con «Aggiungi linee». <code>## linea</code> apre una linea, <code># direzione | giorno</code> un orario, poi una riga per fermata.</label>
@@ -93,44 +93,44 @@ details.flat{background:none;border:0;border-top:1px solid var(--line);border-ra
 <button class="main" id="save">Salva</button>
 </details>
 <details class="flat" id="legal"><summary>Informazioni sull’app</summary>
-<p>Sick Bus è un’applicazione indipendente e non ufficiale, non affiliata né approvata dalle aziende di trasporto pubblico citate.</p>
-<p>Gli orari vengono letti dai PDF pubblicati dalle aziende, che carichi tu. La lettura è automatica e può contenere errori.</p>
-<p>I PDF vengono elaborati sul tuo dispositivo. Sick Bus non li raccoglie e non li distribuisce ad altri utenti.</p>
+<p>Sick Bus è un’applicazione <strong>indipendente e non ufficiale</strong>, non affiliata né approvata dalle aziende di trasporto pubblico citate.</p>
+<p>Gli orari vengono letti dai PDF pubblicati dalle aziende, che carichi tu. La lettura è automatica e <strong>può contenere errori</strong>.</p>
+<p>I PDF vengono elaborati <strong>sul tuo dispositivo</strong>. Sick Bus non li raccoglie e non li distribuisce ad altri utenti.</p>
 <p>Il sito è ospitato su GitHub Pages: GitHub può registrare l’indirizzo IP di chi lo visita, per motivi di sicurezza.</p>
 <p>I nomi delle aziende e gli eventuali marchi appartengono ai rispettivi titolari e sono usati solo per identificare i servizi di trasporto e la provenienza delle informazioni.</p>
-<p>Per verificare che gli orari siano esatti e aggiornati, fai sempre riferimento alle pubblicazioni ufficiali delle aziende.</p>
+<p>Per verificare che gli orari siano esatti e aggiornati, fai sempre riferimento alle <strong>pubblicazioni ufficiali delle aziende</strong>.</p>
 </details>
 </section>
 <dialog id="guide" aria-label="Come funziona Sick Bus">
 <div class="top"><span id="gn" role="status"></span><button id="gx" aria-label="Chiudi la guida">✕</button></div>
 <article><h2 tabindex="-1">Cosa fa Sick Bus</h2>
-<p>Ti dice quando passa il prossimo bus o tram alla tua fermata, secondo gli orari programmati delle aziende.</p>
+<p>Ti dice quando passa il prossimo bus o tram alla tua fermata, secondo gli <strong>orari programmati</strong> delle aziende.</p>
 <p>All’inizio l’app è <strong>vuota</strong>: aggiungi tu le linee che usi, caricando i PDF degli orari. Restano salvate su questo dispositivo.</p>
-<p><small>Non mostra ritardi né corse saltate.</small></p></article>
+<p><small><strong>Non mostra ritardi né corse saltate.</strong></small></p></article>
 <article hidden><h2 tabindex="-1">Mettila sulla schermata Home</h2>
 <p>Così la apri come un’app, anche senza internet dopo la prima volta.</p>
 <p><strong>iPhone</strong>, con Safari: tocca <strong>Condividi</strong> (il quadrato con la freccia in su, a volte dentro il menu della pagina), poi <strong>«Aggiungi alla schermata Home»</strong>. Lascia attivo <strong>«Apri come app web»</strong>.</p>
 <p><strong>Android</strong>, con Chrome: tocca <strong>⋮</strong> e poi <strong>«Aggiungi a schermata Home»</strong>.</p>
-<p><small>Su iPhone fallo prima di caricare gli orari, poi apri l’app dalla nuova icona: le linee caricate in Safari lì non compaiono.</small></p></article>
+<p><small>Su iPhone fallo <strong>prima di caricare gli orari</strong>, poi apri l’app dalla nuova icona: le linee caricate in Safari lì non compaiono.</small></p></article>
 <article hidden><h2 tabindex="-1">Scarica il PDF della linea</h2>
 <p>Apri il sito dell’azienda e cerca la tua linea: <span id="glinks"></span>.</p>
 <p><strong>iPhone</strong>, con Safari: apri il PDF, tocca <strong>Condividi</strong> e poi <strong>«Salva su File»</strong>.</p>
 <p><strong>Android</strong>, con Chrome: <strong>tieni premuto</strong> il link del PDF e tocca <strong>«Scarica link»</strong>. Se il PDF è già aperto, tocca <strong>⋮</strong> e poi <strong>⬇</strong>.</p>
-<p><small>Su Android non usare «Condividi»: a volte salva solo l’indirizzo e l’app non può leggerlo.</small></p></article>
+<p><small>Su Android <strong>non usare «Condividi»</strong>: a volte salva solo l’indirizzo e l’app non può leggerlo.</small></p></article>
 <article hidden><h2 tabindex="-1">Caricalo nell’app</h2>
-<p>Torna qui e tocca il pulsante verde. Lo trovi anche in <strong>Impostazioni e guida</strong>.</p>
+<p>Torna qui e tocca il <strong>pulsante verde</strong>. Lo trovi anche in <strong>Impostazioni e guida</strong>.</p>
 <div class="demo" aria-hidden="true"><span class="fake">+ Aggiungi linee da PDF</span></div>
 <p>Scegli il file nella cartella dove l’hai salvato, di solito <strong>Download</strong>. Puoi prenderne più di uno insieme.</p>
 <p>Quando vedi <strong>✓</strong> e il nome della linea, è pronta.</p></article>
 <article hidden><h2 tabindex="-1">Scegli la tua corsa</h2>
 <p>Nella scheda <strong>Orari</strong> rispondi a tre domande:</p>
 <div class="demo"><span class="row"><b>Dove vai?</b><span>la direzione</span></span><span class="row"><b>Da dove sali?</b><span>la fermata</span></span><span class="row"><b>Quando parti?</b><span>il giorno</span></span></div>
-<p>Il giorno di oggi è già scelto. Per trovare la fermata puoi scrivere una parte del nome.</p>
+<p>Il giorno di <strong>oggi</strong> è già scelto. Per trovare la fermata puoi scrivere una parte del nome.</p>
 <p><strong>«Tutte le fermate della linea»</strong> apre lo schema del percorso.</p>
 <p>Per passare a un’altra linea tocca <strong>«Cambia linea»</strong>.</p></article>
 <article hidden><h2 tabindex="-1">Leggi gli orari</h2>
-<p>In alto ci sono le prossime corse. <strong>Tocca un orario</strong> per vedere nello schema tutte le fermate di quella corsa.</p>
-<p>Sotto trovi tutti gli orari della giornata. Le lettere piccole vogliono dire:</p>
+<p>In alto ci sono le <strong>prossime corse</strong>. <strong>Tocca un orario</strong> per vedere nello schema tutte le fermate di quella corsa.</p>
+<p>Sotto trovi <strong>tutti gli orari della giornata</strong>. Le lettere piccole vogliono dire:</p>
 <div class="demo"><span class="row"><b>06:30<sup>T</sup></b><span>termina alla tua fermata</span></span><span class="row"><b>06:30<sup>a</sup></b><span>termina in un altro posto</span></span><span class="row"><b>07:10<sup>S</sup></b><span>solo nei giorni di scuola</span></span></div>
 <p><small>Il posto preciso è scritto sotto gli orari.</small></p></article>
 <article hidden><h2 tabindex="-1">Tienila a portata di mano</h2>
