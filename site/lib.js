@@ -13,8 +13,8 @@ const span=(a,b)=>{const at=(w,d)=>/^(8|11) /.test(d)?w+'l’'+d:w+' '+d;return'
 const dayMonth=(d,m,y)=>+d+' '+MONTHS[m-1]+' '+y;
 // Linee lette male fino alla versione 28 (le SAI fino alla 29): quelle lette bene hanno «| 2» nel titolo.
 // Arriva: coincidenze dentro le corse, corse dirette tagliate, note di un'altra riga; ATB 1 e 26: corse di certi giorni segnate come «solo scuola»;
-// SAI: corse di agosto segnate come sospese
-const REREAD=new Set(['1','26',...['B','B00a','B00b','B00e','B10a','C','C40a','C40bcd','D','E20a','E20b','E20d','S','S40a','S40b','S40c','S50bce','S60a','S60b','S60c','S60d','S70a'].map(x=>'Arriva '+x),'SAI Q','SAI T','SAI T30']);
+// SAI: corse di agosto segnate come sospese. Fino alla 31: ATB 8 (corse tagliate dal foglio date per finite a Porta Nuova), SAI Groppello (note mancanti)
+const REREAD=new Set(['1','8','26',...['B','B00a','B00b','B00e','B10a','C','C40a','C40bcd','D','E20a','E20b','E20d','S','S40a','S40b','S40c','S50bce','S60a','S60b','S60c','S60d','S70a'].map(x=>'Arriva '+x),'SAI Groppello - Caravaggio','SAI Q','SAI T','SAI T30']);
 function parse(text){
   const sets=[];let set,line='e-BRT',info='',cols=false,stale=false;
   for(const raw of text.split('\n')){
@@ -166,6 +166,8 @@ function lineGraph(sets){
 const blocks=text=>new Map(text.split(/^(?=##(?!#))/m).filter(b=>b.trim()).map(b=>{const m=b.match(/^##\s*([^|\n]*)/);return[m?m[1].trim():'e-BRT',(m?'':'## e-BRT\n')+b.trim()]}));
 const joinBlocks=m=>[...m].sort((a,b)=>(b[0]==='e-BRT')-(a[0]==='e-BRT')||a[0].localeCompare(b[0],'it',{numeric:true})).map(x=>x[1]).join('\n\n');
 
+// inizio della nota di una corsa che il PDF non riporta per intero
+const CUT='nel PDF la corsa è tagliata dopo ';
 const TIME=/^([01]?\d|2[0-3])[:.][0-5]\d$/,DAY=/luned|sabato|domenica|festiv|feriale/i;
 const mins=s=>{const[h,m]=s.split(/[:.]/).map(Number);return h<3?h*60+m+1440:h*60+m};
 // Legge una pagina ({s,x,y}) e la accoda a "lines", l'elenco di intestazioni e fermate di tutto il documento.
@@ -191,7 +193,11 @@ function readPage(items,lines,section){
   const sig=l=>l.labels?l.labels.map(x=>x.s).join('|'):l.name+' '+l.cells.map(c=>c.t).join(' ');
   let k=Math.min(lines.length,page.length);
   while(k&&!page.slice(0,k).every((l,i)=>sig(l)===sig(lines[lines.length-k+i])))k--;
+  // se questa pagina ripete le ultime righe di quella prima, la tabella continua; altrimenti una tabella che arriva
+  // proprio sul bordo del foglio può essere tagliata, e il resto delle sue corse non c'è
+  if(k)lines[lines.length-1].cut=false;
   lines.push(...page.slice(k));
+  const[a,b]=page.slice(-2);if(b&&b.cells&&a.cells&&page.length>k)b.cut=b.y<(a.y-b.y)*.8;
 }
 // in qualche PDF la stessa pagina è disegnata due volte, spostata di poco: se ne tiene una
 function oneLayer(items){
@@ -254,6 +260,9 @@ function tablesToText(tables){
         const a=c.all.filter((x,n,l)=>{const p=l[n-1],q=l[n+1];return!(p&&q&&q.m>=p.m&&q.m-p.m<=10&&x.m-60>=p.m&&x.m-60<=q.m)}),last=Math.max(...a.map(x=>x.m));
         c.end=a.findLast(x=>x.m===last).id;count(ends,c.end);
       }
+      // tabella tagliata dal bordo del foglio, a una fermata dove le altre tabelle proseguono: la corsa non finisce lì
+      const tail=t.rows[t.rows.length-1];
+      if(tail.cut&&list.length>1&&!list.some(u=>u!==t&&u.rows[u.rows.length-1].name===tail.name))for(const r of t.rows)for(const c of r.cells)if(c.col.end===tail.id)c.note=CUT+tail.id;
       // tabelle ATB: il giorno è scritto sopra un gruppo di colonne
       if(t.labels)t.labels.forEach((label,n)=>{
         const from=n?label.x-6:-Infinity,to=n+1<t.labels.length?t.labels[n+1].x-6:Infinity;
@@ -587,6 +596,14 @@ function saiBlocks(pages,created){
     }
     standing(sheet.filter(i=>i.x>h.left&&i.x<h.right),cols,h.y,h.bottom,gap*.6);
     const band=all.filter(i=>i.y<h.y-2&&i.y>h.bottom&&i.x>h.left),rows=[];
+    // note scritte dritte dentro una colonna, anche su più righe ("proviene da / Ovest", "transita da / Fara e / Badalasco")
+    for(const c of cols){
+      let g=null;const list=[];
+      for(const i of band.filter(i=>/[a-zà-ù]{2}/i.test(i.s)&&i.x+i.w/2>cols[0].c-gap/2&&Math.abs(i.x+i.w/2-c.c)<gap*.6).sort((a,b)=>b.y-a.y)){
+        if(/^(prosegue|proviene|transita|parte)/i.test(i.s))list.push(g={s:i.s,y:i.y});else if(g&&g.y-i.y<i.h*2.2){g.s+=' '+i.s;g.y=i.y}else g=null;
+      }
+      c.note=[c.note,...list.map(g=>g.s.replace(/\s+/g,' ').replace(/[{}|@#]/g,'').replace(/^./,x=>x.toUpperCase()))].filter(Boolean).join('; ');
+    }
     for(const n of band.filter(i=>i.x+i.w/2<cols[0].c-gap/2&&/[a-zà-ù]{2}/i.test(i.s)).sort((a,b)=>b.y-a.y||a.x-b.x)){
       const q=rows.find(q=>Math.abs(q.y-n.y)<1.5);if(q)q.name+=' '+n.s;else rows.push({y:n.y,name:n.s,cells:[]});
     }

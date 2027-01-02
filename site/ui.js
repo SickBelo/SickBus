@@ -48,6 +48,11 @@ const suspended=(note,line)=>{
   return a<=b?t>=a&&t<=b:t>=a||t<=b;
 };
 const runsToday=(set,x)=>{if(x.s&&schoolClosed(set.line))return false;if(!x.end)return true;const k=endOf(set,x.end);return(!k.wd||k.wd.includes(today(set.line).getDay()))&&!suspended(k.note,set.line)};
+// una corsa di cui il PDF non dice dove finisce: la tabella è tagliata, oppure è scritta una fermata sola
+const openEnd=(set,x)=>{
+  const n=endOf(set,x.end).note,t=set.cols&&set.trips.get(x.trip);
+  return n.startsWith(CUT)?n:t&&t.length===1?'nel PDF c’è solo questa fermata':'';
+};
 const uniq=a=>[...new Set(a)];
 const fill=(sel,names,want,label=n=>n)=>{sel.replaceChildren(...names.map(n=>new Option(label(n),n)));sel.value=names.includes(want)?want:names[0]};
 let mem=null;
@@ -158,19 +163,19 @@ $('stale').querySelector('button').onclick=()=>$('pdf').click();
 function show(){
   const set=current(),st=set.stops.find(x=>x.name===$('stop').value),now=nowFor(set.line),day=todayDay(setsOf(set.line,set.dir).map(x=>x.day),set.line),off=!day,main=set.dir.replace(/^Verso /,'').replace(/ \((andata|ritorno)\)$/,'');
   // T = la corsa finisce proprio a questa fermata
-  const here=x=>{const t=set.cols&&set.trips.get(x.trip);return(t?t[t.length-1].name:x.end?endOf(set,x.end).name:main)===st.name};
+  const here=x=>{const t=set.cols&&set.trips.get(x.trip);return!openEnd(set,x)&&(t?t[t.length-1].name:x.end?endOf(set,x.end).name:main)===st.name};
   const mark=x=>{const k=endOf(set,x.end),h=here(x);return(x.s?'S':'')+(h?'T':'')+(x.end&&(!h&&k.name!==main||k.only||k.note)?x.end:'')};
   const up=st.times.filter(x=>x.t>=now&&(set.day!==day||runsToday(set,x))).slice(0,3);
   $('stale').hidden=!set.stale&&(!STALE[set.line]||!setsOf(set.line).some(s=>s.stops.some(x=>STALE[set.line].test(x.name))));
   $('info').textContent=lineName(set.line)+(set.info?' · '+set.info:'');
   $('next').replaceChildren(...(off&&!noNotice(set.line)?[el('p',(operator(set.line)==='Addabus'?'Attenzione: il PDF caricato non ha corse per oggi.':'Attenzione: oggi non è previsto servizio.')+' Queste sono le corse dell’orario «'+set.day+'».')]:[]),...(up.length?up.map(x=>{
-    const r=el('button','','next'),w=el('span','','where'),d=x.t-now,k=endOf(set,x.end),e=x.end?k.name:main;
-    if(set.day===day)w.append(el('span',d===0?'adesso':d<60?'tra '+d+' min':'tra '+Math.floor(d/60)+' h'+(d%60?' '+d%60+' min':'')));w.append(el('small',(here(x)?'termina qui':e?'fino a '+e:'')+(x.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')));
+    const r=el('button','','next'),w=el('span','','where'),d=x.t-now,k=endOf(set,x.end),e=x.end?k.name:main,o=openEnd(set,x);
+    if(set.day===day)w.append(el('span',d===0?'adesso':d<60?'tra '+d+' min':'tra '+Math.floor(d/60)+' h'+(d%60?' '+d%60+' min':'')));w.append(el('small',(here(x)?'termina qui':o||(e?'fino a '+e:''))+(x.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note&&k.note!==o?' · '+k.note:'')));
     r.dataset.trip=st.times.indexOf(x);r.append(el('b',fmt(x.t)),w);return r}):[el('p','Nessun’altra corsa più tardi in questo orario.')]));
   $('all').replaceChildren(...st.times.map(x=>{const s=el('button',fmt(x.t),set.day===day&&x.t<now?'past':'');s.dataset.trip=st.times.indexOf(x);if(mark(x))s.append(el('sup',mark(x)));return s}));
   const codes=uniq(st.times.filter(x=>x.end&&mark(x).endsWith(x.end)).map(x=>x.end)).sort();
   $('legend').replaceChildren(...(st.times.some(x=>x.s)?[el('p','S = solo nei giorni di scuola')]:[]),...(st.times.some(here)?[el('p','T = termina qui')]:[]),
-    ...codes.map(c=>{const k=endOf(set,c);return el('p',c+' = '+[k.name!==main&&st.times.some(x=>x.end===c&&!here(x))?'termina a '+k.name:'',k.only,k.note].filter(Boolean).join('; '))}));
+    ...codes.map(c=>{const k=endOf(set,c),l=st.times.filter(x=>x.end===c&&!here(x)),o=l.map(x=>openEnd(set,x)),all=o.length&&o.every(Boolean)?o[0]:'';return el('p',c+' = '+[all||(k.name!==main&&l.length?'termina a '+k.name:''),k.only,k.note!==all&&k.note].filter(Boolean).join('; '))}));
   const on=favs().some(a=>same(a,set.line,set.dir,st.name));
   $('star').textContent=on?'★ Togli dai preferiti':'☆ Aggiungi ai preferiti';
   if(pick&&pick.key!==pickKey())pick=null;
@@ -236,11 +241,11 @@ function drawScheme(){
   });
   $('schemebox').firstElementChild.textContent=run?'Percorso della corsa':'Tutte le fermate della linea';
   if(run){
-    const k=endOf(set,run.end),all=el('button','Tutta la linea'),back=el('button','Agli orari'),bar=el('div','','two');
+    const k=endOf(set,run.end),o=openEnd(set,run),all=el('button','Tutta la linea'),back=el('button','Agli orari'),bar=el('div','','two');
     all.onclick=()=>{pick=null;drawScheme();$('schemebox').scrollIntoView({block:'start'})};
     back.onclick=()=>$('next').previousElementSibling.scrollIntoView({behavior:'smooth',block:'start'});
     bar.append(all,back);
-    box.replaceChildren(el('p',trip?'Corsa delle '+fmt(run.t)+' da '+name+(run.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note?' · '+k.note:'')+(mine===trip.length-1?' · termina qui':''):'Per questa linea il percorso della corsa non è disponibile.'),bar,svg);
+    box.replaceChildren(el('p',trip?'Corsa delle '+fmt(run.t)+' da '+name+(run.s?' · solo nei giorni di scuola':'')+(k.only?' · '+k.only:'')+(k.note&&k.note!==o?' · '+k.note:'')+(o?' · '+o:mine===trip.length-1?' · termina qui':''):'Per questa linea il percorso della corsa non è disponibile.'),bar,svg);
     return;
   }
   const branch=g.lanes>1,chips=[];
